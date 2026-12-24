@@ -311,6 +311,23 @@
     }
     .ptab .chat-badge { top: -6px; right: -4px; min-width: 16px; height: 16px; font-size: 10px; line-height: 16px; }
     .chat-badge.hidden { display: none !important; }
+    .sergek-flash {
+      position: fixed; inset: 0; background: rgba(255,255,255,0.75);
+      pointer-events: none; z-index: 60; opacity: 0; transition: opacity 0.18s;
+    }
+    .sergek-flash.show { opacity: 1; }
+    .hunger-alert {
+      position: absolute; bottom: 204px; left: 50%; transform: translateX(-50%);
+      background: rgba(127, 29, 29, 0.94); border: 1.5px solid #f87171; color: #fecaca;
+      padding: 6px 12px; border-radius: 12px; font-size: 11.5px; font-weight: 800;
+      z-index: 26; display: none; align-items: center; gap: 8px; max-width: 92vw;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+    }
+    .hunger-alert.show { display: inline-flex; }
+    .hunger-eat-btn {
+      background: #facc15; color: #0f172a; border: 0; border-radius: 8px;
+      padding: 4px 8px; font-size: 11px; font-weight: 900; cursor: pointer; white-space: nowrap;
+    }
 </style>
 </head>
 <body>
@@ -367,6 +384,8 @@
   <button class="action-prompt" id="actionPrompt">📦 Забрать заказ (E)</button>
   <div class="chat-bubble" id="chatBubble"><div class="chat-sender" id="chatSender">💬 Клиент</div><div id="chatText"></div></div>
   <div class="npc-shout" id="npcShout"></div>
+  <div class="sergek-flash" id="sergekFlash"></div>
+  <div class="hunger-alert" id="hungerAlert"><span id="hungerAlertTxt">🍔 Ты голоден! Покушай, иначе энергия сядет!</span><button class="hunger-eat-btn" id="quickEatBtn">🌯 Поесть (600 ₸)</button></div>
   <div class="toast" id="toast"></div>
 
   <!-- TOUCH CONTROLS -->
@@ -380,7 +399,7 @@
   <!-- MAIN SCREEN OVERLAY -->
   <div class="overlay" id="mainMenuOverlay">
     <div class="card">
-      <div class="brand-tag">ALMATY COURIER • OPEN WORLD • v5.0</div>
+      <div class="brand-tag">ALMATY COURIER • OPEN WORLD • v6.0 MEGA</div>
       <h1>ALMATY COURIER</h1>
       <p class="sub">Полный 3D открытый мир Алматы (Центр, Медеу, Сайран, Орбита): 11 видов транспорта от велосипеда до авто, тюнинг, 30 уровней, сюжет, жильё, 4 сезона, достижения и собственная логистическая компания!</p>
 
@@ -405,6 +424,7 @@
           <option value="Турксибский">Турксибский район</option>
         </select>
         <input id="regPin" class="reg-inp" type="password" inputmode="numeric" maxlength="8" placeholder="Придумай PIN код (4 цифры)">
+        <button type="button" id="forgotPinBtn" style="background:none;border:0;color:#38bdf8;font-size:11.5px;font-weight:700;cursor:pointer;padding:2px 0;text-align:left">🔑 Забыл PIN? Сбросить для своего Telegram</button>
       </div>
       <div id="loggedInBar" style="display:none;margin-bottom:10px;padding:10px 12px;border-radius:14px;background:rgba(163,230,53,0.12);border:1px solid rgba(163,230,53,0.4);justify-content:space-between;align-items:center">
         <div><strong id="loggedNick" style="color:#a3e635">@Курьер</strong><div id="loggedDist" style="font-size:11px;color:#94a3b8">Медеуский</div></div>
@@ -516,13 +536,45 @@
       </div>
 
       <div id="aptStep3" style="display:none;text-align:center">
+        <div style="padding:8px 10px;border-radius:12px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.35);font-size:11.5px;color:#e0f2fe;margin-bottom:8px;text-align:left" id="aptCommentBox">💬 Комментарий клиента...</div>
         <div class="apt-door-scene" id="aptDoorScene">
           <div style="font-size:38px" id="aptDoorIcon">🚪</div>
           <div style="font-size:13px;font-weight:900;margin-top:6px" id="aptDoorNum">Кв. 42</div>
         </div>
-        <p class="sub" id="aptClientReaction" style="margin-bottom:10px">Ты поднялся к квартире. Постучи и передай заказ!</p>
-        <button class="primary-btn" id="aptKnockBtn">✊ Постучать и передать заказ</button>
+        <p class="sub" id="aptClientReaction" style="margin-bottom:10px">Выбери способ передачи заказа по комментарию клиента!</p>
+        <button class="primary-btn" id="aptKnockBtn" style="margin-bottom:7px">🔔 Позвонить / Постучать и передать лично</button>
+        <button class="sec-btn" id="aptLeaveBtn">🚪 Оставить у двери (тихо)</button>
       </div>
+    </div>
+  </div>
+
+  <!-- STO / AZS SERVICE STATION MODAL -->
+  <div class="overlay hidden" id="stoOverlay">
+    <div class="card">
+      <div class="brand-tag">⛽ АЗС & СТО АЛМАТЫ 24/7</div>
+      <h2 id="stoTitle">АЗС Helios и СТО</h2>
+      <div class="stat-grid" style="grid-template-columns:1fr 1fr">
+        <div class="stat-cell"><div class="stat-v" style="color:#facc15" id="stoFuel">100%</div><div class="stat-l">Топливо / Заряд</div></div>
+        <div class="stat-cell"><div class="stat-v" style="color:#38bdf8" id="stoHp">100%</div><div class="stat-l">Состояние авто</div></div>
+      </div>
+      <button class="primary-btn" id="stoRefuelBtn" style="margin-bottom:8px">⛽ Заправить / Зарядить до 100% (350 ₸)</button>
+      <button class="primary-btn" id="stoRepairBtn" style="margin-bottom:8px;background:linear-gradient(135deg,#38bdf8,#0284c7);color:#fff">🔧 Полный ремонт на СТО (700 ₸)</button>
+      <button class="sec-btn" id="closeStoBtn">Выехать со станции</button>
+    </div>
+  </div>
+
+  <!-- PLAYER PROFILE CARD MODAL -->
+  <div class="overlay hidden" id="playerCardOverlay">
+    <div class="card">
+      <div class="brand-tag">👤 ПРОФИЛЬ КУРЬЕРА</div>
+      <h2 id="pcNick">@Курьер</h2>
+      <p class="sub" id="pcMeta">Алматы • Уровень 1</p>
+      <div class="stat-grid" style="grid-template-columns:1fr 1fr">
+        <div class="stat-cell"><div class="stat-v" style="color:#a3e635" id="pcDeliv">0</div><div class="stat-l">Доставок</div></div>
+        <div class="stat-cell"><div class="stat-v" style="color:#facc15" id="pcWallet">0 ₸</div><div class="stat-l">Капитал</div></div>
+      </div>
+      <button class="primary-btn" id="pcTransferBtn" style="margin-bottom:8px">💸 Перевести деньги этому игроку</button>
+      <button class="sec-btn" id="closePcBtn">Закрыть</button>
     </div>
   </div>
 </div>
@@ -779,7 +831,7 @@
     energy: 100, hunger: 100, mood: 100,
     history: [{ txt: 'Старт в Алматы', amt: 5000 }],
     gfx: 'medium', timeOfDay: 'day', rain: false, season: 'summer',
-    paintHex: null, engineLvl: 1, brakeLvl: 1, fuel: 100,
+    paintHex: null, engineLvl: 1, brakeLvl: 1, fuel: 100, bagLvl: 1,
     claimedStory: [], claimedAch: [], dailyCount: 0, dailyClaimed: false,
     nightDone: false, rainDone: false, medeuDone: false,
     company: { active: false, name: 'ALMATY EXPRESS 02', officeLvl: 0, couriers: 0, vans: 0, vault: 0 }
@@ -1126,6 +1178,75 @@
   }
   document.getElementById('atmRouteCancel').addEventListener('click', () => setAtmRoute(null));
 
+  // 3D STO / AZS Stations (Refuel & Repair after crashes!)
+  const STO_SPOTS = [
+    { name: 'АЗС Helios & СТО (пр. Абая)', x: -112, z: -48 },
+    { name: 'АЗС Royal & СТО (Аль-Фараби)', x: 112, z: 112 }
+  ];
+  STO_SPOTS.forEach(s => {
+    const g = new THREE.Group();
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(8, 0.5, 5), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 }));
+    canopy.position.y = 4.2; canopy.castShadow = true; g.add(canopy);
+    [[-3.2, -1.8], [3.2, -1.8], [-3.2, 1.8], [3.2, 1.8]].forEach(([px, pz]) => {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 4.2, 8), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+      col.position.set(px, 2.1, pz); g.add(col);
+    });
+    const pump = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.0, 0.9), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+    pump.position.set(0, 1.0, 0); g.add(pump);
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.7, 0.3), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+    sign.position.set(0, 4.7, 2.55); g.add(sign);
+    g.position.set(s.x, 0, s.z);
+    scene.add(g);
+  });
+
+  // 3D Sergek Speed Cameras on Almaty avenues!
+  const SERGEK_CAMS = [
+    { name: 'Сергек (пр. Абая)', x: 0, z: -68, lastFine: 0 },
+    { name: 'Сергек (пр. Достык)', x: 68, z: 0, lastFine: 0 },
+    { name: 'Сергек (пр. Аль-Фараби)', x: -68, z: 68, lastFine: 0 }
+  ];
+  SERGEK_CAMS.forEach(sc => {
+    const g = new THREE.Group();
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 6.2, 8), new THREE.MeshStandardMaterial({ color: 0x94a3b8 }));
+    pole.position.y = 3.1; g.add(pole);
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.5), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+    box.position.y = 6.1; g.add(box);
+    const lens = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    lens.position.set(0, 6.1, 0.28); g.add(lens);
+    g.position.set(sc.x, 0, sc.z);
+    scene.add(g);
+  });
+
+  // Dynamic Surge Zones ("Молния x2.0" high-demand district!)
+  const SURGE_ZONES = [
+    { name: 'Центр (Абая / Достык)', x: 25, z: 10, r: 65 },
+    { name: 'Арбат / Жибек Жолы', x: 20, z: -95, r: 62 },
+    { name: 'Орбита / Аль-Фараби', x: -35, z: 95, r: 65 },
+    { name: 'Сайран / Толе би', x: -95, z: -30, r: 65 }
+  ];
+  let surgeZone = SURGE_ZONES[0];
+  let surgeTimer = 90;
+  function rotateSurgeZone(silent) {
+    surgeZone = SURGE_ZONES[Math.floor(Math.random() * SURGE_ZONES.length)];
+    surgeTimer = 90;
+    if (!silent && mode === 'play') showToast(`🔥 Зона повышенного спроса x2.0: ${surgeZone.name}!`);
+  }
+  rotateSurgeZone(true);
+
+  let topLeaderNick = '';
+  let prefillP2pNick = '';
+  async function refreshLeaderNick() {
+    try {
+      const r = await fetch(`${SB_URL}/rest/v1/courier_players?select=nick&order=deliveries.desc,xp.desc&limit=1`, { headers: sbHeaders() });
+      if (r.ok) {
+        const rows = await r.json();
+        if (rows && rows[0] && rows[0].nick) topLeaderNick = rows[0].nick.toLowerCase();
+      }
+    } catch (e) {}
+  }
+  refreshLeaderNick();
+  setInterval(refreshLeaderNick, 30000);
+
   // Visible 3D Red-and-White Striped ЖК Barriers (blocking vehicles, passable on foot!)
   const barriers = [];
   DROPOFFS.filter(d => d.barrier).forEach(d => {
@@ -1353,20 +1474,53 @@
   function generateOrders() {
     availableOrders = [];
     const lvl = getLevelInfo(state.xp).cur.level;
+    const STREET_COMMENTS = [
+      'Выйду сам к шлагбауму у дома, я в чёрной куртке',
+      'Позвоните как подъедете, выйду на улицу забрать',
+      'Жду возле главного входа, пожалуйста побыстрее, очень голодный!',
+      'Оплачено, просто передайте у ворот, буду с собакой'
+    ];
     for (let i = 0; i < 4; i++) {
       const p = PICKUPS[Math.floor(Math.random() * PICKUPS.length)];
       const d = DROPOFFS[Math.floor(Math.random() * DROPOFFS.length)];
       const dist = Math.max(60, Math.round(Math.hypot(p.x - d.x, p.z - d.z)));
-      const pay = Math.round((dist * 10 + 750 + lvl * 80 + (state.rain ? 350 : 0)) / 50) * 50;
-      const xpGain = Math.round(35 + dist * 0.25);
+      const inSurge = Math.hypot(p.x - surgeZone.x, p.z - surgeZone.z) <= surgeZone.r;
+      const surgeMult = inSurge ? 2.0 : 1.0;
+      const basePay = Math.round((dist * 10 + 750 + lvl * 80 + (state.rain ? 350 : 0)) / 50) * 50;
+      const pay = Math.round((basePay * surgeMult) / 50) * 50;
+      const xpGain = Math.round((35 + dist * 0.25) * (inSurge ? 1.5 : 1));
       const timeLimit = Math.max(38, Math.round(dist / 5.2 + 26));
-      availableOrders.push({ p, d, dist, pay, xpGain, timeLimit });
+      const entrance = 1 + Math.floor(Math.random() * 4);
+      const aptNum = 10 + Math.floor(Math.random() * 75);
+      const intercom = String(100 + Math.floor(Math.random() * 899));
+      let deliveryRule = 'street';
+      let comment = STREET_COMMENTS[Math.floor(Math.random() * STREET_COMMENTS.length)];
+      if (d.indoor) {
+        if (Math.random() < 0.55) {
+          deliveryRule = 'quiet_door';
+          comment = `Подъезд №${entrance}, кв. ${aptNum}, код ${intercom}. НЕ ЗВОНИТЕ в дверь, спит ребёнок! Оставьте тихо у двери.`;
+        } else {
+          deliveryRule = 'hand_door';
+          comment = `Подъезд №${entrance}, кв. ${aptNum}, код ${intercom}. Постучите и передайте лично в руки!`;
+        }
+      }
+      availableOrders.push({
+        p, d, dist, pay, xpGain, timeLimit,
+        entrance, aptNum, intercom, deliveryRule, comment,
+        surgeMult, foodTemp: 100, foodIntact: 100
+      });
     }
   }
 
   function acceptOrder(ord) {
-    ensureAudio(); sfxDing(); haptic('medium');
-    activeOrder = Object.assign({}, ord, { stage: 'pickup', timeLeft: ord.timeLimit, lateSeconds: 0, entrance: 1 + Math.floor(Math.random() * 4), aptNum: 10 + Math.floor(Math.random() * 88), intercom: String(100 + Math.floor(Math.random() * 899)) });
+    ensureAudio();
+    if (state.energy <= 5) {
+      showToast('🍔 Нет сил! Сначала покушай в разделе 🏠 Жизнь!');
+      openPhone('life');
+      return;
+    }
+    sfxDing(); haptic('medium');
+    activeOrder = Object.assign({}, ord, { stage: 'pickup', timeLeft: ord.timeLimit, lateSeconds: 0, foodTemp: 100, foodIntact: 100 });
     beacon.position.set(ord.p.x, 0, ord.p.z);
     bBeam.material.color.setHex(0xf97316); bRing.material.color.setHex(0xf97316);
     beacon.visible = true;
@@ -1445,25 +1599,48 @@
   }
 
 
-  function finalizeOrderPayout() {
+  function finalizeOrderPayout(deliveryMode) {
     if (!activeOrder) return;
     const lateSec = Math.floor(activeOrder.lateSeconds || 0);
     const latePenalty = lateSec > 0 ? Math.min(Math.round(activeOrder.pay * 0.7), lateSec * 15) : 0;
-    const bonus = (lateSec === 0 && activeOrder.timeLeft > 10) ? 300 : 0;
-    const total = Math.max(100, activeOrder.pay + bonus - latePenalty);
+    const temp = Math.round(activeOrder.foodTemp || 100);
+    const intact = Math.round(activeOrder.foodIntact || 100);
+    const hotBonus = (lateSec === 0 && temp >= 70 && intact >= 80) ? Math.round(activeOrder.pay * 0.25) : 0;
+    const wokeBaby = (activeOrder.deliveryRule === 'quiet_door' && deliveryMode === 'knock');
+    const followedRule = (activeOrder.deliveryRule === 'quiet_door' && deliveryMode === 'leave') || (activeOrder.deliveryRule === 'hand_door' && deliveryMode === 'knock');
 
-    if (latePenalty > 0) {
+    let stars = 5.0;
+    if (latePenalty > 0) stars -= 2.0;
+    if (wokeBaby) stars -= 2.5;
+    if (intact < 70) stars -= 1.0;
+    if (temp < 55) stars -= 0.5;
+    stars = Math.max(1.0, Math.min(5.0, Math.round(stars * 2) / 2));
+
+    let tip = 0;
+    if (stars >= 4.5) {
+      if (followedRule || Math.random() < 0.65) {
+        tip = [200, 300, 400, 500, 650][Math.floor(Math.random() * 5)];
+      }
+    }
+    const total = Math.max(100, activeOrder.pay + hotBonus + tip - latePenalty);
+    const starIcons = '⭐'.repeat(Math.round(stars));
+    state.ratingSum += stars; state.ratingCount += 1;
+
+    if (wokeBaby) {
       sfxHit(); haptic('medium');
-      state.ratingSum += 2.5; state.ratingCount += 1;
-      const angry = [
-        `😠 Клиент: Ты что так опоздал на ${lateSec}с?! Еда уже остыла! Удержал -${latePenalty} ₸!`,
-        `😠 Клиент: Я час жду, донер холодный! Плачу на ${latePenalty} ₸ меньше!`
-      ];
-      showClientChat('😠 Недовольный клиент', angry[Math.floor(Math.random() * angry.length)]);
+      showClientChat(`😠 Оценка ${starIcons} (${stars.toFixed(1)})`, 'Я же писал в комментарии НЕ ЗВОНИТЬ, ребёнок спал! Без чаевых!');
+    } else if (latePenalty > 0) {
+      sfxHit(); haptic('medium');
+      showClientChat(`😠 Оценка ${starIcons} (${stars.toFixed(1)})`, `Ты опоздал на ${lateSec}с! Еда остыла (${temp}%). Штраф -${latePenalty} ₸!`);
+    } else if (intact < 70) {
+      sfxHit(); haptic('light');
+      showClientChat(`😕 Оценка ${starIcons} (${stars.toFixed(1)})`, `Всё помялось по дороге (${intact}%)! Аккуратнее езди!`);
     } else {
       sfxWin(); haptic('heavy');
-      state.ratingSum += 5.0; state.ratingCount += 1;
-      showClientChat('😊 Клиент', bonus > 0 ? `Рахмет, бауырым! Всё горячее, держи +${bonus} ₸ чаевых!` : 'Спасибо, всё вовремя!');
+      const praise = tip > 0
+        ? `Офигенно, брат! Всё горячее (${temp}%) и точно по комментарию. Держи чаевые +${tip} ₸!`
+        : (hotBonus > 0 ? `Рахмет! Еда горячая (${temp}%), бонус +${hotBonus} ₸!` : 'Спасибо, всё чётко и вовремя!');
+      showClientChat(`🤩 Оценка ${starIcons} (${stars.toFixed(1)})`, praise);
     }
 
     const prevLvl = getLevelInfo(state.xp).cur.level;
@@ -1572,37 +1749,166 @@
     setTimeout(showDoorStep, 450);
   });
 
+  let aptChosenMode = 'knock';
   function showDoorStep() {
     document.getElementById('aptStep2').style.display = 'none';
     document.getElementById('aptStep3').style.display = 'block';
-    aptDoorOpened = false;
-    const sc = document.getElementById('aptDoorScene');
-    sc.classList.remove('opened');
-    document.getElementById('aptDoorIcon').textContent = '🚪';
+    document.getElementById('aptSub').textContent = 'Ты у двери квартиры. Прочитай комментарий клиента!';
+    document.getElementById('aptCommentBox').textContent = '💬 Комментарий: ' + (activeOrder.comment || 'Передайте заказ');
     document.getElementById('aptDoorNum').textContent = `Кв. ${activeOrder.aptNum}`;
-    document.getElementById('aptClientReaction').textContent = 'Ты поднялся на этаж к двери клиента. Постучи и отдай заказ!';
-    document.getElementById('aptKnockBtn').textContent = '✊ Постучать в дверь';
+    document.getElementById('aptDoorIcon').textContent = '🚪';
+    document.getElementById('aptDoorScene').classList.remove('opened');
+    document.getElementById('aptClientReaction').textContent = 'Выбери, как передать заказ:';
+    document.getElementById('aptKnockBtn').textContent = '🔔 Позвонить / Постучать и передать лично';
+    document.getElementById('aptLeaveBtn').style.display = 'block';
+    aptDoorOpened = false;
   }
 
   document.getElementById('aptKnockBtn').addEventListener('click', () => {
     ensureAudio();
     if (!aptDoorOpened) {
       aptDoorOpened = true;
-      sfxDing(); haptic('light');
-      const late = Math.floor(activeOrder.lateSeconds || 0);
+      aptChosenMode = 'knock';
+      document.getElementById('aptLeaveBtn').style.display = 'none';
       document.getElementById('aptDoorScene').classList.add('opened');
-      document.getElementById('aptDoorIcon').textContent = late > 0 ? '😠' : '😊';
-      document.getElementById('aptDoorNum').textContent = late > 0 ? 'Дверь открыта!' : 'Клиент рад!';
-      document.getElementById('aptClientReaction').textContent = late > 0
-        ? `«Ну наконец-то! Опоздал на ${late}с, еда остыла! Штраф -${Math.min(Math.round(activeOrder.pay * 0.7), late * 15)} ₸!»`
-        : '«О, спасибо большое, ещё горячее! Держи оплату!»';
-      document.getElementById('aptKnockBtn').textContent = '🤝 Передать заказ и получить оплату';
+      const woke = (activeOrder && activeOrder.deliveryRule === 'quiet_door');
+      const isLate = (activeOrder && activeOrder.lateSeconds > 0);
+      document.getElementById('aptDoorIcon').textContent = (woke || isLate) ? '😠' : '🤩';
+      document.getElementById('aptClientReaction').textContent = woke
+        ? '«Я же в комментарии просил НЕ ЗВОНИТЬ, ребёнок спал!»'
+        : (isLate ? '«Ты что так опоздал?! Еда уже остыла!»' : '«О, спасибо! Всё горячее, ставлю 5 звёзд!»');
+      document.getElementById('aptKnockBtn').textContent = '🤝 Завершить доставку';
+      if (woke || isLate) sfxHit(); else sfxDing();
     } else {
       document.getElementById('aptOverlay').classList.add('hidden');
       mode = 'play';
-      finalizeOrderPayout();
+      finalizeOrderPayout(aptChosenMode);
     }
   });
+
+  document.getElementById('aptLeaveBtn').addEventListener('click', () => {
+    ensureAudio();
+    aptDoorOpened = true;
+    aptChosenMode = 'leave';
+    document.getElementById('aptLeaveBtn').style.display = 'none';
+    document.getElementById('aptDoorScene').classList.add('opened');
+    const quietOk = (activeOrder && activeOrder.deliveryRule === 'quiet_door');
+    document.getElementById('aptDoorIcon').textContent = quietOk ? '📦✨' : '📦';
+    document.getElementById('aptClientReaction').textContent = quietOk
+      ? 'Тихо оставил заказ у двери и сфоткал! Клиент доволен и докинет чаевые!'
+      : 'Оставил заказ у двери и отправил фото клиенту.';
+    document.getElementById('aptKnockBtn').textContent = '✅ Завершить доставку';
+    sfxDing();
+  });
+
+  // STO / AZS Modal Controls
+  function openStoModal(sto) {
+    mode = 'menu';
+    document.getElementById('stoTitle').textContent = sto ? sto.name : 'Мобильное СТО & АЗС';
+    document.getElementById('stoFuel').textContent = Math.round(state.fuel || 0) + '%';
+    document.getElementById('stoHp').textContent = Math.round(state.vehicleDurability || 0) + '%';
+    document.getElementById('stoOverlay').classList.remove('hidden');
+  }
+  document.getElementById('stoRefuelBtn').addEventListener('click', () => {
+    if (state.wallet < 350 && state.bank < 350) { showToast('Нужно 350 ₸ для заправки/зарядки'); return; }
+    if (state.wallet >= 350) state.wallet -= 350; else state.bank -= 350;
+    state.fuel = 100; addTx('Заправка / зарядка на АЗС', -350);
+    persist(); updateHudStats(); sfxDing(); openStoModal();
+    showToast('⛽ Полный бак / 100% заряда!');
+  });
+  document.getElementById('stoRepairBtn').addEventListener('click', () => {
+    if (state.wallet < 700 && state.bank < 700) { showToast('Нужно 700 ₸ для ремонта на СТО'); return; }
+    if (state.wallet >= 700) state.wallet -= 700; else state.bank -= 700;
+    state.vehicleDurability = 100; addTx('Ремонт транспорта на СТО', -700);
+    persist(); updateHudStats(); sfxDing(); openStoModal();
+    showToast('🔧 Транспорт полностью отремонтирован!');
+  });
+  document.getElementById('closeStoBtn').addEventListener('click', () => {
+    document.getElementById('stoOverlay').classList.add('hidden');
+    mode = 'play';
+  });
+
+  // Quick Eat button inside Hunger Warning Banner
+  document.getElementById('quickEatBtn').addEventListener('click', () => {
+    ensureAudio();
+    if (state.wallet >= 600) { state.wallet -= 600; }
+    else if (state.bank >= 600) { state.bank -= 600; }
+    else { showToast('Не хватает 600 ₸ на шаурму! Выполни заказ или сними в банкомате.'); return; }
+    state.hunger = Math.min(100, state.hunger + 55);
+    state.energy = Math.min(100, state.energy + 45);
+    addTx('Быстрый перекус (шаурма)', -600);
+    persist(); updateHudStats(); sfxDing();
+    document.getElementById('hungerAlert').classList.remove('show');
+    showToast('🌯 Вкусно поел! Энергия и сытость восстановлены!');
+  });
+
+  // Player Profile Card Modal Controls
+  async function openPlayerCard(nick) {
+    if (!nick || nick === 'БАНК 02') return;
+    prefillP2pNick = nick;
+    document.getElementById('pcNick').textContent = (nick.toLowerCase() === topLeaderNick ? '👑 ' : '') + '@' + nick;
+    document.getElementById('pcMeta').textContent = 'Загружаю профиль...';
+    document.getElementById('pcDeliv').textContent = '...';
+    document.getElementById('pcWallet').textContent = '...';
+    document.getElementById('playerCardOverlay').classList.remove('hidden');
+    try {
+      const r = await fetch(`${SB_URL}/rest/v1/courier_players?nick_key=eq.${encodeURIComponent(nick.toLowerCase())}&select=nick,district,level,deliveries,wallet_kzt`, { headers: sbHeaders() });
+      if (r.ok) {
+        const rows = await r.json();
+        if (rows && rows[0]) {
+          const p = rows[0];
+          document.getElementById('pcMeta').textContent = `${p.district || 'Алматы'} • Уровень ${p.level || 1}`;
+          document.getElementById('pcDeliv').textContent = String(p.deliveries || 0);
+          document.getElementById('pcWallet').textContent = (p.wallet_kzt || 0).toLocaleString('ru-RU') + ' ₸';
+          return;
+        }
+      }
+    } catch (e) {}
+    document.getElementById('pcMeta').textContent = 'Курьер Алматы';
+  }
+  document.getElementById('pcTransferBtn').addEventListener('click', () => {
+    document.getElementById('playerCardOverlay').classList.add('hidden');
+    openPhone('bank');
+    setTimeout(() => {
+      const inp = document.getElementById('p2pNick');
+      if (inp) { inp.value = prefillP2pNick; inp.focus(); }
+    }, 60);
+  });
+  document.getElementById('closePcBtn').addEventListener('click', () => {
+    document.getElementById('playerCardOverlay').classList.add('hidden');
+  });
+
+  // Forgot PIN reset for verified Telegram account
+  document.getElementById('forgotPinBtn').addEventListener('click', async () => {
+    const tgUser = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? tg.initDataUnsafe.user : null;
+    const savedTgNick = localStorage.getItem('almaty_courier_tg_nick') || '';
+    const nickInp = (document.getElementById('regNick').value || savedTgNick || '').trim().replace(/^@+/, '');
+    if (!nickInp) { showToast('Сначала введи свой ник в поле выше'); return; }
+    if (!tgUser && !savedTgNick) {
+      showToast('Сброс PIN доступен владельцу аккаунта в Telegram или через админа');
+      return;
+    }
+    const newPin = String(1000 + Math.floor(Math.random() * 9000));
+    try {
+      const r = await fetch(`${SB_URL}/rest/v1/courier_players?nick_key=eq.${encodeURIComponent(nickInp.toLowerCase())}`, {
+        method: 'PATCH',
+        headers: sbHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ pin: newPin })
+      });
+      if (r.ok) {
+        document.getElementById('regPin').value = newPin;
+        showToast(`🔑 Новый PIN для @${nickInp}: ${newPin} (уже вставлен!)`);
+      } else { showToast('Не удалось сбросить PIN. Попробуй позже.'); }
+    } catch (e) { showToast('Сброс PIN работает в Telegram / на GitHub Pages'); }
+  });
+
+  // Auto-save Telegram ID -> nick binding for seamless auto-login
+  try {
+    const tgU = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? tg.initDataUnsafe.user : null;
+    if (tgU && state.loggedIn && state.nick) {
+      localStorage.setItem('almaty_courier_tg_nick', state.nick);
+    }
+  } catch (e) {}
 
   // ATM Modal Controls
   function openAtmModal() {
@@ -1666,8 +1972,10 @@
       const wrap = document.createElement('div'); wrap.className = 'list-col';
       availableOrders.forEach(ord => {
         const b = document.createElement('button'); b.className = 'item-row';
-        b.innerHTML = `<div class="ir-top"><span>${ord.p.item}</span><span style="color:#a3e635">+${ord.pay} ₸</span></div>
+        const surgeTag = ord.surgeMult > 1 ? '<span style="background:#9333ea;color:#fff;padding:1px 6px;border-radius:6px;font-size:10px;margin-right:4px">🔥 x2.0</span>' : '';
+        b.innerHTML = `<div class="ir-top"><span>${surgeTag}${ord.p.item}</span><span style="color:#a3e635">+${ord.pay} ₸</span></div>
           <div class="ir-meta"><span>${ord.p.name} ➔ <b>${ord.d.name}</b></span></div>
+          <div class="ir-meta" style="color:#bae6fd">💬 ${ord.comment || ''}</div>
           <div class="ir-meta" style="margin-top:5px"><span class="chip">${ord.p.cat}</span><span class="chip sky">${ord.dist} м</span><span class="chip amb">+${ord.xpGain} XP</span></div>`;
         b.addEventListener('click', () => acceptOrder(ord));
         wrap.appendChild(b);
@@ -1675,6 +1983,43 @@
       body.appendChild(wrap);
     } else if (currentPhoneTab === 'garage') {
       const wrap = document.createElement('div'); wrap.className = 'list-col';
+      // Mobile STO & Refuel Card
+      const stoCard = document.createElement('div'); stoCard.className = 'item-row';
+      stoCard.style.borderColor = (state.vehicleDurability <= 30 || state.fuel <= 25) ? '#ef4444' : 'rgba(250,204,21,0.45)';
+      stoCard.innerHTML = `<div class="ir-top"><span>🔧 Техсостояние и топливо</span><span style="color:#facc15">🔧 ${Math.round(state.vehicleDurability || 0)}% • ⛽ ${Math.round(state.fuel || 0)}%</span></div>
+        <div class="ir-meta">При поломке или пустом баке вызови мобильное СТО или заезжай на жёлтые АЗС на карте.</div>`;
+      const mobStoBtn = document.createElement('button'); mobStoBtn.className = 'sec-btn'; mobStoBtn.style.marginTop = '6px';
+      mobStoBtn.textContent = '🔧 Вызвать мобильное СТО (ремонт + бак 100% за 900 ₸)';
+      mobStoBtn.addEventListener('click', () => {
+        if (state.wallet < 900 && state.bank < 900) { showToast('Нужно 900 ₸'); return; }
+        if (state.wallet >= 900) state.wallet -= 900; else state.bank -= 900;
+        state.vehicleDurability = 100; state.fuel = 100;
+        addTx('Мобильное СТО и заправка', -900); persist(); updateHudStats(); renderPhoneBody(); sfxDing();
+        showToast('🔧 Транспорт починен и заправлен на 100%!');
+      });
+      stoCard.appendChild(mobStoBtn);
+      wrap.appendChild(stoCard);
+
+      // Thermobag upgrade card
+      const bLvl = state.bagLvl || 1;
+      const bagNames = ['', 'Базовая сумка', 'PRO-фольга (медленнее остывает)', 'Термокофр с подогревом (MAX)'];
+      const bagPrices = [0, 4000, 10000, 0];
+      const bagCard = document.createElement('div'); bagCard.className = 'item-row';
+      bagCard.innerHTML = `<div class="ir-top"><span>🎒 Термосумка: Ур. ${bLvl}</span><span style="color:#a3e635">${bLvl >= 3 ? 'MAX' : bagPrices[bLvl].toLocaleString('ru-RU') + ' ₸'}</span></div>
+        <div class="ir-meta">${bagNames[bLvl]} • Сохраняет еду горячей (+25% к оплате)</div>`;
+      if (bLvl < 3) {
+        const upBag = document.createElement('button'); upBag.className = 'primary-btn'; upBag.style.marginTop = '6px';
+        upBag.textContent = `Улучшить до Ур. ${bLvl + 1} (${bagPrices[bLvl].toLocaleString('ru-RU')} ₸)`;
+        upBag.addEventListener('click', () => {
+          const price = bagPrices[bLvl];
+          if (state.wallet < price) { showToast(`Нужно ${price} ₸ наличными`); return; }
+          state.wallet -= price; state.bagLvl = bLvl + 1;
+          addTx(`Апгрейд термосумки Ур.${state.bagLvl}`, -price); persist(); updateHudStats(); renderPhoneBody(); sfxWin();
+          showToast(`🎒 Термосумка улучшена до Ур. ${state.bagLvl}!`);
+        });
+        bagCard.appendChild(upBag);
+      }
+      wrap.appendChild(bagCard);
       VEHICLES.forEach(v => {
         const owned = state.ownedVehicles.includes(v.id);
         const cur = state.vehicleId === v.id;
@@ -1942,10 +2287,10 @@
             feed.innerHTML = rows.length ? '' : '<div class="chat-msg">Чат пока пуст. Напиши привет и свой район!</div>';
             rows.forEach(m => {
               const d = document.createElement('div'); d.className = 'chat-msg'; d.style.cursor = 'pointer';
-              d.innerHTML = `<b>@${m.nick}</b> <span style="color:#64748b;font-size:10px">(${m.district || 'Алматы'})</span>: ${m.message.replace(/</g, '&lt;')}`;
+              const crown = (m.nick || '').toLowerCase() === topLeaderNick ? '👑 ' : '';
+              d.innerHTML = `<b style="color:#a3e635">${crown}@${m.nick}</b> <span style="color:#64748b;font-size:10px">(${m.district || 'Алматы'})</span>: ${m.message.replace(/</g, '&lt;')}`;
               d.addEventListener('click', () => {
-                const inp = document.getElementById('courierChatInp');
-                if (inp) { inp.value = `@${m.nick}, `; inp.focus(); }
+                if (m.nick && m.nick !== 'БАНК 02') openPlayerCard(m.nick);
               });
               feed.appendChild(d);
             });
@@ -2117,7 +2462,44 @@
     let throt = (keys.up || keys.gas ? 1 : 0) - (keys.down || keys.brake ? 1 : 0);
     if (joy.active) { steer = -joy.x; if (!keys.gas && !keys.brake) throt = -joy.y; }
 
-    const maxSp = onBike ? (v.maxSp * (1 + ((state.engineLvl || 1) - 1) * 0.08)) : 8.5;
+    const isBroken = onBike && (state.vehicleDurability <= 0);
+    const isOutOfFuel = onBike && v.id !== 'city_bike' && ((state.fuel ?? 100) <= 0);
+    const energyFactor = (state.energy <= 10) ? 0.52 : 1.0;
+    const maxSp = (isBroken || isOutOfFuel) ? 0 : (onBike ? (v.maxSp * (1 + ((state.engineLvl || 1) - 1) * 0.08)) : 8.5) * energyFactor;
+    if ((isBroken || isOutOfFuel) && throt > 0.2 && !window._stallWarnLock) {
+      window._stallWarnLock = true;
+      showToast(isBroken ? '💥 Транспорт сломан! Нажми 🚶 Спеш. чтобы идти пешком или почини в Гараже / на СТО!' : '⛽ Кончилось топливо/заряд! Нажми 🚶 Спеш. или заправься на АЗС / в Гараже!');
+      setTimeout(() => { window._stallWarnLock = false; }, 3500);
+    }
+    // Drain fuel on motorized/electric vehicles & hunger/energy during shift
+    if (onBike && v.id !== 'city_bike' && Math.abs(player.speed) > 1.5) {
+      state.fuel = Math.max(0, (state.fuel ?? 100) - dt * 0.55);
+    }
+    state.hunger = Math.max(0, (state.hunger ?? 100) - dt * 0.16);
+    if (state.hunger <= 25) {
+      state.energy = Math.max(0, (state.energy ?? 100) - dt * 0.45);
+      document.getElementById('hungerAlert').classList.add('show');
+    } else {
+      document.getElementById('hungerAlert').classList.remove('show');
+    }
+    surgeTimer -= dt;
+    if (surgeTimer <= 0) rotateSurgeZone(false);
+    // Sergek speed camera enforcement (> 65 km/h)
+    if (onBike && Math.abs(player.speed) * 3.6 > 65) {
+      const nowMs = performance.now();
+      for (const sc of SERGEK_CAMS) {
+        if (Math.hypot(player.x - sc.x, player.z - sc.z) < 9.5 && nowMs - sc.lastFine > 12000) {
+          sc.lastFine = nowMs;
+          const fl = document.getElementById('sergekFlash');
+          fl.classList.add('show'); setTimeout(() => fl.classList.remove('show'), 220);
+          sfxHit(); haptic('medium');
+          if (state.bank >= 500) state.bank -= 500; else state.wallet = Math.max(0, state.wallet - 500);
+          addTx(`Штраф ${sc.name} (>65 км/ч)`, -500);
+          persist(); updateHudStats();
+          showToast(`📸 ${sc.name}! Превышение скорости — штраф 500 ₸!`);
+        }
+      }
+    }
     const acc = onBike ? v.accel : 22;
     const grip = state.rain ? 0.72 : 1.0;
 
@@ -2147,9 +2529,21 @@
         const pushAng = Math.atan2(player.x - c.x, player.z - c.z);
         player.x = c.x + Math.sin(pushAng) * (carR + 0.35);
         player.z = c.z + Math.cos(pushAng) * (carR + 0.35);
+        const crashSp = Math.abs(player.speed);
         player.speed = -Math.sign(player.speed || 1) * 4.5;
         sfxHit(); haptic('heavy');
         showNpcShout(DRIVER_SHOUTS[Math.floor(Math.random() * DRIVER_SHOUTS.length)], true);
+        if (onBike && crashSp > 6) {
+          state.vehicleDurability = Math.max(0, (state.vehicleDurability ?? 100) - 22);
+          if (activeOrder && activeOrder.stage === 'deliver') {
+            activeOrder.foodIntact = Math.max(20, (activeOrder.foodIntact ?? 100) - 18);
+          }
+          if (state.vehicleDurability <= 0) {
+            showToast('💥 АВАРИЯ! Транспорт сломался! Нажми 🚶 Спеш. и довези пешком или вызови СТО!');
+          } else {
+            showToast(`💥 Авария! Прочность транспорта: ${Math.round(state.vehicleDurability)}%`);
+          }
+        }
         break;
       }
     }
@@ -2182,7 +2576,13 @@
       }
     }
     if (!hitWall && !hitCar && !hitPed && !hitBarrier) { player.x = nx; player.z = nz; }
-    else if (hitWall) { player.speed *= -0.25; sfxHit(); }
+    else if (hitWall) {
+      if (onBike && Math.abs(player.speed) > 8) {
+        state.vehicleDurability = Math.max(0, (state.vehicleDurability ?? 100) - 10);
+        if (activeOrder && activeOrder.stage === 'deliver') activeOrder.foodIntact = Math.max(25, (activeOrder.foodIntact ?? 100) - 10);
+      }
+      player.speed *= -0.25; sfxHit();
+    }
 
     // Red-light violation check at central intersections!
     if (onBike && Math.abs(player.speed) > 12) {
@@ -2241,9 +2641,15 @@
       document.getElementById('obTop').textContent = activeOrder.stage === 'pickup'
         ? `🟠 ${activeOrder.p.name} (${Math.round(d)} м)`
         : `🟢 ${activeOrder.d.name} (${Math.round(d)} м)`;
+      if (activeOrder.stage === 'deliver') {
+        const coolRate = (state.bagLvl || 1) >= 3 ? 0.18 : ((state.bagLvl || 1) === 2 ? 0.42 : 0.78);
+        activeOrder.foodTemp = Math.max(20, (activeOrder.foodTemp ?? 100) - dt * coolRate * (state.rain ? 1.35 : 1));
+      }
+      const fTemp = Math.round(activeOrder.foodTemp ?? 100);
+      const fInt = Math.round(activeOrder.foodIntact ?? 100);
       document.getElementById('obSub').textContent = lateSec > 0
-        ? `⚠️ Опоздание ${lateSec}с (штраф -${latePen} ₸)`
-        : `${activeOrder.pay} ₸ • Осталось: ${Math.ceil(activeOrder.timeLeft)}с`;
+        ? `⚠️ Опоздание ${lateSec}с (-${latePen} ₸) • 🌡️${fTemp}%`
+        : `${activeOrder.pay} ₸ • ⏱${Math.ceil(activeOrder.timeLeft)}с • 🌡️${fTemp}% 📦${fInt}%`;
 
       if (d < 9.5) {
         promptBtn.dataset.mode = 'order';
@@ -2259,6 +2665,12 @@
     } else if (nearAtm) {
       promptBtn.dataset.mode = 'atm';
       promptBtn.textContent = '🏧 Банкомат: снять/внести (E)';
+      promptBtn.classList.add('show');
+    } else if (STO_SPOTS.some(s => Math.hypot(player.x - s.x, player.z - s.z) < 8.5)) {
+      const ns = STO_SPOTS.find(s => Math.hypot(player.x - s.x, player.z - s.z) < 8.5);
+      promptBtn.dataset.mode = 'sto';
+      promptBtn.dataset.sto = ns.name;
+      promptBtn.textContent = '⛽ АЗС и СТО (E)';
       promptBtn.classList.add('show');
     } else {
       promptBtn.classList.remove('show');
@@ -2293,6 +2705,18 @@
     mmCtx.fillStyle = 'rgba(34,197,94,0.32)';
     mmCtx.fillRect(toM(-28), toM(-28), toM(28) - toM(-28), toM(28) - toM(-28));
 
+    // Purple Surge Zone x2.0 on minimap
+    if (surgeZone) {
+      mmCtx.fillStyle = 'rgba(168, 85, 247, 0.24)';
+      mmCtx.strokeStyle = 'rgba(192, 132, 252, 0.75)';
+      mmCtx.lineWidth = 1.5;
+      mmCtx.beginPath();
+      mmCtx.arc(toM(surgeZone.x), toM(surgeZone.z), (surgeZone.r / (WORLD_HALF * 2)) * S, 0, Math.PI * 2);
+      mmCtx.fill(); mmCtx.stroke();
+    }
+    // Yellow STO / AZS squares on minimap
+    mmCtx.fillStyle = '#facc15';
+    STO_SPOTS.forEach(s => { mmCtx.fillRect(toM(s.x) - 3, toM(s.z) - 3, 6, 6); });
     mmCtx.fillStyle = '#38bdf8';
     ATMS.forEach(a => { mmCtx.beginPath(); mmCtx.arc(toM(a.x), toM(a.z), 3, 0, Math.PI * 2); mmCtx.fill(); });
     if (activeAtmTarget) {
@@ -2347,7 +2771,7 @@
   }
   bindHold('gasBtn', 'gas'); bindHold('brakeBtn', 'brake');
   document.getElementById('mountBtn').addEventListener('click', toggleMount);
-  function triggerContextAction() { const pb = document.getElementById('actionPrompt'); if (pb.classList.contains('show') && pb.dataset.mode === 'atm') openAtmModal(); else handleAction(); }
+  function triggerContextAction() { const pb = document.getElementById('actionPrompt'); if (pb.classList.contains('show') && pb.dataset.mode === 'atm') openAtmModal(); else if (pb.classList.contains('show') && pb.dataset.mode === 'sto') openStoModal(STO_SPOTS.find(s => s.name === pb.dataset.sto)); else handleAction(); }
   document.getElementById('actionPrompt').addEventListener('click', triggerContextAction);
 
   window.addEventListener('keydown', (e) => {
