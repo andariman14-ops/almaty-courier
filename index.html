@@ -283,6 +283,7 @@
     <div class="hud-right">
       <div class="icon-bar">
         <button class="ico-btn lime" id="phoneBtn" title="Смартфон курьера">📱</button>
+        <button class="ico-btn lime" id="chatQuickBtn" title="Чат и знакомства">💬</button>
         <button class="ico-btn" id="camBtn" title="Камера">🎥</button>
         <button class="ico-btn" id="settingsQuickBtn" title="Настройки и графика">⚙️</button>
         <button class="ico-btn" id="homeBtn" title="Главное меню">🏠</button>
@@ -335,7 +336,11 @@
       </div>
 
       <div id="accountBox" style="margin-bottom:10px">
-        <input id="regNick" class="reg-inp" maxlength="18" placeholder="Твой ник курьера (например: Arman_02)">
+        <div class="menu-grid" style="margin-top:0;margin-bottom:8px">
+          <button class="sec-btn" id="tabNewCourier" style="border-color:#a3e635;color:#a3e635">Новый курьер</button>
+          <button class="sec-btn" id="tabLoginCourier">Уже играл (PIN)</button>
+        </div>
+        <input id="regNick" class="reg-inp" maxlength="18" placeholder="Твой ник (например: Arman_02)">
         <select id="regDistrict" class="reg-inp">
           <option value="Медеуский">Медеуский район</option>
           <option value="Бостандыкский">Бостандыкский район</option>
@@ -344,8 +349,13 @@
           <option value="Жетысуский">Жетысуский район</option>
           <option value="Турксибский">Турксибский район</option>
         </select>
+        <input id="regPin" class="reg-inp" type="password" inputmode="numeric" maxlength="8" placeholder="Придумай PIN код (4 цифры)">
       </div>
-      <button class="primary-btn" id="playStartBtn">▶ Начать игру в Алматы</button>
+      <div id="loggedInBar" style="display:none;margin-bottom:10px;padding:10px 12px;border-radius:14px;background:rgba(163,230,53,0.12);border:1px solid rgba(163,230,53,0.4);justify-content:space-between;align-items:center">
+        <div><strong id="loggedNick" style="color:#a3e635">@Курьер</strong><div id="loggedDist" style="font-size:11px;color:#94a3b8">Медеуский</div></div>
+        <button class="sec-btn" id="logoutCourierBtn" style="width:auto;padding:6px 12px;font-size:11.5px">Выйти</button>
+      </div>
+      <button class="primary-btn" id="playStartBtn">▶ Создать профиль и играть</button>
       <div class="menu-grid">
         <button class="sec-btn" id="menuOrdersBtn">📱 Заказы</button>
         <button class="sec-btn" id="menuGarageBtn">🚲 Гараж</button>
@@ -520,7 +530,7 @@
     return h;
   }
   async function syncCourierToCloud() {
-    if (!state.nick || state.nick === 'Курьер') return;
+    if (!state.nick || !state.loggedIn) return;
     try {
       await fetch(`${SB_URL}/rest/v1/courier_players`, {
         method: 'POST',
@@ -528,6 +538,7 @@
         body: JSON.stringify({
           nick_key: state.nick.toLowerCase(),
           nick: state.nick,
+          pin: state.pin || '',
           district: state.district || 'Медеуский',
           level: getLevelInfo(state.xp).cur.level,
           xp: state.xp,
@@ -536,6 +547,18 @@
         })
       });
     } catch (e) {}
+  }
+
+  async function fetchCourierFromCloud(nickKey, pin) {
+    try {
+      const r = await fetch(`${SB_URL}/rest/v1/courier_players?nick_key=eq.${encodeURIComponent(nickKey)}&select=*`, { headers: sbHeaders() });
+      if (!r.ok) return null;
+      const rows = await r.json();
+      if (!rows || !rows.length) return null;
+      const row = rows[0];
+      if (row.pin && row.pin !== pin) return 'WRONG_PIN';
+      return row;
+    } catch (e) { return null; }
   }
 
   let chatTimer = null;
@@ -646,7 +669,7 @@
   // ==================== PLAYER SAVE STATE ====================
   const SAVE_KEY = 'almaty_courier_ow_v1';
   let state = {
-    nick: '', district: 'Медеуский', wallet: 5000, bank: 0, xp: 0, ratingSum: 5.0, ratingCount: 1, deliveries: 0,
+    nick: '', pin: '', district: 'Медеуский', loggedIn: false, wallet: 5000, bank: 0, xp: 0, ratingSum: 5.0, ratingCount: 1, deliveries: 0,
     vehicleId: 'city_bike', ownedVehicles: ['city_bike'], vehicleDurability: 100,
     propertyId: 'hostel', ownedProperties: ['hostel'],
     energy: 100, hunger: 100, mood: 100,
@@ -1884,16 +1907,67 @@
   });
 
   // Menus & Settings
-  document.getElementById('playStartBtn').addEventListener('click', () => {
+  let authTab = 'register';
+  function refreshAuthUI() {
+    const accBox = document.getElementById('accountBox');
+    const logBar = document.getElementById('loggedInBar');
+    const playBtn = document.getElementById('playStartBtn');
+    if (state.loggedIn && state.nick) {
+      accBox.style.display = 'none';
+      logBar.style.display = 'flex';
+      document.getElementById('loggedNick').textContent = '@' + state.nick;
+      document.getElementById('loggedDist').textContent = state.district + ' район';
+      playBtn.textContent = '▶ Продолжить игру в Алматы';
+    } else {
+      accBox.style.display = 'block';
+      logBar.style.display = 'none';
+      document.getElementById('regDistrict').style.display = authTab === 'register' ? 'block' : 'none';
+      document.getElementById('tabNewCourier').style.borderColor = authTab === 'register' ? '#a3e635' : '';
+      document.getElementById('tabNewCourier').style.color = authTab === 'register' ? '#a3e635' : '#f8fafc';
+      document.getElementById('tabLoginCourier').style.borderColor = authTab === 'login' ? '#a3e635' : '';
+      document.getElementById('tabLoginCourier').style.color = authTab === 'login' ? '#a3e635' : '#f8fafc';
+      playBtn.textContent = authTab === 'register' ? '▶ Создать профиль и играть' : '▶ Войти в свой профиль';
+    }
+  }
+  document.getElementById('tabNewCourier').addEventListener('click', () => { authTab = 'register'; refreshAuthUI(); });
+  document.getElementById('tabLoginCourier').addEventListener('click', () => { authTab = 'login'; refreshAuthUI(); });
+  document.getElementById('logoutCourierBtn').addEventListener('click', () => {
+    state.loggedIn = false; state.nick = ''; state.pin = '';
+    state.wallet = 5000; state.bank = 0; state.xp = 0; state.deliveries = 0;
+    state.vehicleId = 'city_bike'; state.ownedVehicles = ['city_bike'];
+    state.propertyId = 'hostel'; state.ownedProperties = ['hostel'];
+    state.company = { active: false, name: 'ALMATY EXPRESS 02', officeLvl: 0, couriers: 0, vans: 0, vault: 0 };
+    persist(); buildVehicleAndCharacter(); updateHudStats(); refreshAuthUI();
+    showToast('Вышел из профиля. Новый игрок начнёт с нуля!');
+  });
+  document.getElementById('chatQuickBtn').addEventListener('click', () => openPhone('chat'));
+
+  document.getElementById('playStartBtn').addEventListener('click', async () => {
     ensureAudio();
-    const n = (document.getElementById('regNick').value || '').trim();
-    if (n.length >= 2) state.nick = n;
-    else if (!state.nick) state.nick = 'Курьер_' + Math.floor(100 + Math.random() * 899);
-    state.district = document.getElementById('regDistrict').value || 'Медеуский';
-    persist(); syncCourierToCloud();
+    if (!state.loggedIn) {
+      const nick = (document.getElementById('regNick').value || '').trim().replace(/^@+/, '');
+      const pin = (document.getElementById('regPin').value || '').trim();
+      if (nick.length < 2) { showToast('Введи ник минимум из 2 символов'); return; }
+      if (pin.length < 4) { showToast('Придумай PIN код из 4 цифр'); return; }
+      const existing = await fetchCourierFromCloud(nick.toLowerCase(), pin);
+      if (authTab === 'register') {
+        if (existing === 'WRONG_PIN' || existing) { showToast('Ник уже занят! Переключись на «Уже играл (PIN)»'); return; }
+        state.nick = nick; state.pin = pin; state.district = document.getElementById('regDistrict').value || 'Медеуский';
+        state.loggedIn = true; state.wallet = 5000; state.xp = 0; state.deliveries = 0;
+        persist(); await syncCourierToCloud();
+        showToast(`Профиль @${nick} создан!`);
+      } else {
+        if (existing === 'WRONG_PIN') { showToast('Неверный PIN код!'); return; }
+        if (!existing) { showToast('Профиль не найден. Нажми «Новый курьер»!'); return; }
+        state.nick = existing.nick; state.pin = pin; state.district = existing.district || 'Медеуский';
+        state.xp = existing.xp || 0; state.wallet = existing.wallet_kzt || 5000; state.deliveries = existing.deliveries || 0;
+        state.loggedIn = true; persist(); updateHudStats();
+        showToast(`С возвращением, @${state.nick}!`);
+      }
+      refreshAuthUI();
+    }
     document.getElementById('mainMenuOverlay').classList.add('hidden');
     mode = 'play';
-    showToast(`Смена открыта, @${state.nick}! Жми 📱 для заказа`);
   });
   document.getElementById('menuOrdersBtn').addEventListener('click', () => openPhone('orders'));
   document.getElementById('menuGarageBtn').addEventListener('click', () => openPhone('garage'));
@@ -1948,6 +2022,7 @@
     }
     if (state.nick) document.getElementById('regNick').value = state.nick;
     if (state.district) document.getElementById('regDistrict').value = state.district;
+    refreshAuthUI();
     updateHudStats();
     resize();
     lastT = performance.now();
