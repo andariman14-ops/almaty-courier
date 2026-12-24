@@ -399,7 +399,7 @@
   <!-- MAIN SCREEN OVERLAY -->
   <div class="overlay" id="mainMenuOverlay">
     <div class="card">
-      <div class="brand-tag">ALMATY COURIER • OPEN WORLD • v6.0 MEGA</div>
+      <div class="brand-tag">ALMATY COURIER • OPEN WORLD • v6.1</div>
       <h1>ALMATY COURIER</h1>
       <p class="sub">Полный 3D открытый мир Алматы (Центр, Медеу, Сайран, Орбита): 11 видов транспорта от велосипеда до авто, тюнинг, 30 уровней, сюжет, жильё, 4 сезона, достижения и собственная логистическая компания!</p>
 
@@ -424,7 +424,6 @@
           <option value="Турксибский">Турксибский район</option>
         </select>
         <input id="regPin" class="reg-inp" type="password" inputmode="numeric" maxlength="8" placeholder="Придумай PIN код (4 цифры)">
-        <button type="button" id="forgotPinBtn" style="background:none;border:0;color:#38bdf8;font-size:11.5px;font-weight:700;cursor:pointer;padding:2px 0;text-align:left">🔑 Забыл PIN? Сбросить для своего Telegram</button>
       </div>
       <div id="loggedInBar" style="display:none;margin-bottom:10px;padding:10px 12px;border-radius:14px;background:rgba(163,230,53,0.12);border:1px solid rgba(163,230,53,0.4);justify-content:space-between;align-items:center">
         <div><strong id="loggedNick" style="color:#a3e635">@Курьер</strong><div id="loggedDist" style="font-size:11px;color:#94a3b8">Медеуский</div></div>
@@ -1877,38 +1876,6 @@
   document.getElementById('closePcBtn').addEventListener('click', () => {
     document.getElementById('playerCardOverlay').classList.add('hidden');
   });
-
-  // Forgot PIN reset for verified Telegram account
-  document.getElementById('forgotPinBtn').addEventListener('click', async () => {
-    const tgUser = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? tg.initDataUnsafe.user : null;
-    const savedTgNick = localStorage.getItem('almaty_courier_tg_nick') || '';
-    const nickInp = (document.getElementById('regNick').value || savedTgNick || '').trim().replace(/^@+/, '');
-    if (!nickInp) { showToast('Сначала введи свой ник в поле выше'); return; }
-    if (!tgUser && !savedTgNick) {
-      showToast('Сброс PIN доступен владельцу аккаунта в Telegram или через админа');
-      return;
-    }
-    const newPin = String(1000 + Math.floor(Math.random() * 9000));
-    try {
-      const r = await fetch(`${SB_URL}/rest/v1/courier_players?nick_key=eq.${encodeURIComponent(nickInp.toLowerCase())}`, {
-        method: 'PATCH',
-        headers: sbHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ pin: newPin })
-      });
-      if (r.ok) {
-        document.getElementById('regPin').value = newPin;
-        showToast(`🔑 Новый PIN для @${nickInp}: ${newPin} (уже вставлен!)`);
-      } else { showToast('Не удалось сбросить PIN. Попробуй позже.'); }
-    } catch (e) { showToast('Сброс PIN работает в Telegram / на GitHub Pages'); }
-  });
-
-  // Auto-save Telegram ID -> nick binding for seamless auto-login
-  try {
-    const tgU = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? tg.initDataUnsafe.user : null;
-    if (tgU && state.loggedIn && state.nick) {
-      localStorage.setItem('almaty_courier_tg_nick', state.nick);
-    }
-  } catch (e) {}
 
   // ATM Modal Controls
   function openAtmModal() {
