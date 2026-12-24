@@ -1,0 +1,1959 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>ALMATY COURIER: OPEN WORLD</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: #0c1017;
+    --panel: rgba(16, 21, 30, 0.88);
+    --panel-solid: #111620;
+    --border: rgba(255, 255, 255, 0.12);
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --lime: #a3e635;
+    --lime-dark: #1a2e05;
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --sky: #38bdf8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+  #app { position: relative; width: 100%; height: 100%; overflow: hidden; }
+  #gameCanvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+  /* PREMIUM GRAPHITE + LIME HUD */
+  .hud-top {
+    position: absolute; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px;
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+    pointer-events: none; z-index: 12;
+  }
+  .hud-left { display: flex; flex-direction: column; gap: 7px; }
+  .money-chip {
+    display: inline-flex; align-items: center; gap: 10px;
+    background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(12px);
+    border-radius: 14px; padding: 7px 12px; font-size: 13px; font-weight: 800;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.35);
+  }
+  .lvl-badge {
+    background: rgba(163, 230, 53, 0.18); border: 1px solid rgba(163, 230, 53, 0.55);
+    color: var(--lime); padding: 2px 7px; border-radius: 8px; font-size: 11px; font-weight: 900;
+  }
+  .minimap-box {
+    width: 118px; height: 118px; border-radius: 16px; overflow: hidden;
+    background: rgba(12, 16, 23, 0.9); border: 1.5px solid rgba(163, 230, 53, 0.5);
+    box-shadow: 0 10px 24px rgba(0,0,0,0.45); position: relative;
+  }
+  #minimapCanvas { width: 118px; height: 118px; display: block; }
+  .mm-street {
+    position: absolute; bottom: 0; left: 0; right: 0; padding: 2px 4px;
+    background: rgba(12,16,23,0.82); font-size: 9px; font-weight: 800; color: var(--lime);
+    text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  .hud-center {
+    position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+    pointer-events: none; z-index: 12; display: none; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .hud-center.show { display: flex; }
+  .order-banner {
+    background: rgba(16, 21, 30, 0.92); border: 1px solid rgba(163, 230, 53, 0.55);
+    border-radius: 14px; padding: 7px 14px; text-align: center; backdrop-filter: blur(10px);
+    min-width: 210px; box-shadow: 0 8px 22px rgba(0,0,0,0.45);
+  }
+  .ob-top { font-size: 12px; font-weight: 900; color: var(--lime); }
+  .ob-sub { font-size: 11px; color: #e2e8f0; margin-top: 2px; }
+
+  .hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  .icon-bar { display: flex; gap: 6px; pointer-events: auto; }
+  .ico-btn {
+    width: 42px; height: 42px; border-radius: 13px;
+    border: 1px solid var(--border); background: var(--panel);
+    backdrop-filter: blur(10px); color: #fff; font-size: 17px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.32);
+  }
+  .ico-btn:active { transform: scale(0.92); }
+  .ico-btn.lime { border-color: var(--lime); color: var(--lime); box-shadow: 0 0 14px rgba(163,230,53,0.35); }
+
+  .vitals-pill {
+    display: flex; gap: 8px; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 11px; padding: 5px 9px; font-size: 11px; font-weight: 800; color: #cbd5e1;
+  }
+
+  /* SPEEDOMETER (BOTTOM RIGHT ABOVE PEDALS) */
+  .speed-ring {
+    position: absolute; bottom: 112px; right: 16px; z-index: 12; pointer-events: none;
+    width: 68px; height: 68px; border-radius: 50%;
+    background: var(--panel); border: 2.5px solid var(--lime);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+  }
+  .sp-num { font-size: 20px; font-weight: 900; line-height: 1; color: #fff; }
+  .sp-unit { font-size: 8.5px; font-weight: 800; color: var(--lime); margin-top: 2px; }
+
+  /* INTERACT PROMPT */
+  .action-prompt {
+    position: absolute; bottom: 116px; left: 50%; transform: translateX(-50%);
+    z-index: 16; display: none;
+    padding: 11px 20px; border-radius: 999px; border: 2px solid var(--lime);
+    background: rgba(16, 21, 30, 0.94); color: var(--lime);
+    font-size: 13.5px; font-weight: 900; cursor: pointer;
+    box-shadow: 0 0 24px rgba(163, 230, 53, 0.45);
+  }
+  .action-prompt.show { display: block; }
+
+  /* TOUCH CONTROLS (LEFT JOYSTICK + RIGHT PEDALS & MOUNT) */
+  .joy-wrap {
+    position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); left: 18px;
+    width: 122px; height: 122px; border-radius: 50%;
+    background: rgba(16, 21, 30, 0.5); border: 2px solid rgba(255,255,255,0.22);
+    backdrop-filter: blur(6px); z-index: 14; touch-action: none;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .joy-knob {
+    width: 50px; height: 50px; border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #d9f99d, #84cc16);
+    border: 2px solid #fff; box-shadow: 0 6px 18px rgba(132, 204, 22, 0.45);
+    pointer-events: none;
+  }
+  .right-controls {
+    position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); right: 16px;
+    display: flex; gap: 9px; align-items: flex-end; z-index: 14;
+  }
+  .ctrl-circle {
+    width: 62px; height: 62px; border-radius: 50%;
+    border: 1.5px solid rgba(255,255,255,0.28); background: rgba(16, 21, 30, 0.72);
+    backdrop-filter: blur(8px); color: #fff; font-size: 12px; font-weight: 900;
+    cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    touch-action: none;
+  }
+  .ctrl-circle.active { transform: scale(0.92); border-color: var(--lime); }
+  .ctrl-gas {
+    width: 74px; height: 74px;
+    background: linear-gradient(135deg, rgba(163, 230, 53, 0.92), rgba(34, 197, 94, 0.92));
+    color: var(--lime-dark); border-color: #ecfccb;
+  }
+  .ctrl-brake { background: rgba(239, 68, 68, 0.76); border-color: rgba(254,202,202,0.55); }
+
+  /* FLOATING & TOAST */
+  .toast {
+    position: absolute; top: 82px; left: 50%; transform: translateX(-50%);
+    background: rgba(16,21,30,0.95); border: 1px solid var(--lime);
+    color: var(--lime); padding: 8px 16px; border-radius: 12px;
+    font-size: 13px; font-weight: 800; z-index: 40; opacity: 0; pointer-events: none;
+    transition: opacity 0.2s; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; }
+
+  .chat-bubble {
+    position: absolute; top: 132px; left: 50%; transform: translateX(-50%) scale(0.92);
+    max-width: 90vw; width: 340px; padding: 10px 14px; border-radius: 16px;
+    background: rgba(15, 23, 42, 0.94); border: 1.5px solid rgba(163, 230, 53, 0.65);
+    color: #f8fafc; font-size: 12.5px; line-height: 1.38; z-index: 24;
+    opacity: 0; pointer-events: none; transition: all 0.22s ease;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+  }
+  .chat-bubble.show { opacity: 1; transform: translateX(-50%) scale(1); }
+  .chat-sender { font-size: 11px; font-weight: 900; color: var(--lime); margin-bottom: 3px; }
+
+  .npc-shout {
+    position: absolute; top: 196px; left: 50%; transform: translateX(-50%) scale(0.9);
+    max-width: 88vw; padding: 8px 14px; border-radius: 14px;
+    background: rgba(153, 27, 27, 0.93); border: 1.5px solid rgba(251, 146, 60, 0.85);
+    color: #fef3c7; font-size: 12.5px; font-weight: 800; z-index: 25;
+    opacity: 0; pointer-events: none; transition: all 0.18s ease; text-align: center;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  }
+  .npc-shout.show { opacity: 1; transform: translateX(-50%) scale(1); }
+
+  .chat-feed {
+    max-height: 230px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;
+    padding: 8px; border-radius: 14px; background: rgba(0,0,0,0.32); border: 1px solid var(--border);
+    margin-bottom: 8px;
+  }
+  .chat-msg { font-size: 12px; line-height: 1.35; padding: 6px 9px; border-radius: 10px; background: rgba(255,255,255,0.06); }
+  .chat-msg b { color: var(--lime); }
+  .chat-input-row { display: flex; gap: 6px; }
+  .chat-inp {
+    flex: 1; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border);
+    background: rgba(255,255,255,0.06); color: #fff; font-size: 13px; outline: none;
+  }
+  .chat-send {
+    padding: 10px 14px; border-radius: 12px; border: none;
+    background: var(--lime); color: #052e16; font-weight: 900; font-size: 13px; cursor: pointer;
+  }
+  .reg-inp {
+    width: 100%; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--border);
+    background: rgba(255,255,255,0.06); color: #fff; font-size: 13.5px; margin-bottom: 8px; outline: none;
+  }
+
+
+
+  /* MAIN SCREEN & SMARTPHONE OVERLAYS */
+  .overlay {
+    position: absolute; inset: 0; z-index: 30;
+    background: rgba(8, 12, 20, 0.72); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    display: flex; align-items: center; justify-content: center; padding: 14px;
+  }
+  .overlay.hidden { display: none; }
+  .card {
+    width: 100%; max-width: 460px; max-height: 90vh; overflow-y: auto;
+    background: var(--panel-solid); border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 24px; padding: 20px; box-shadow: 0 24px 64px rgba(0,0,0,0.7);
+  }
+  .brand-tag {
+    display: inline-block; padding: 4px 10px; border-radius: 999px;
+    background: rgba(163, 230, 53, 0.16); border: 1px solid rgba(163, 230, 53, 0.5);
+    color: var(--lime); font-size: 11px; font-weight: 900; letter-spacing: 0.6px; margin-bottom: 10px;
+  }
+  h1 { font-size: 24px; font-weight: 900; letter-spacing: -0.4px; margin-bottom: 6px; }
+  h2 { font-size: 19px; font-weight: 900; margin-bottom: 6px; }
+  .sub { font-size: 13px; color: var(--muted); line-height: 1.45; margin-bottom: 14px; }
+
+  .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+  .stat-cell {
+    background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+    border-radius: 14px; padding: 10px 6px; text-align: center;
+  }
+  .stat-v { font-size: 16px; font-weight: 900; }
+  .stat-l { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+
+  .primary-btn {
+    width: 100%; padding: 14px; border-radius: 15px; border: none;
+    background: linear-gradient(135deg, #a3e635, #22c55e); color: #052e16;
+    font-size: 15px; font-weight: 900; cursor: pointer; margin-top: 6px;
+  }
+  .menu-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+  .sec-btn {
+    width: 100%; padding: 11px; border-radius: 14px;
+    border: 1px solid var(--border); background: rgba(255,255,255,0.05); color: #f8fafc;
+    font-size: 13px; font-weight: 800; cursor: pointer;
+  }
+  .sec-btn:hover { border-color: var(--lime); }
+
+  /* SMARTPHONE TABS */
+  .phone-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 12px; }
+  .ptab {
+    padding: 8px 4px; border-radius: 11px; border: 1px solid var(--border);
+    background: rgba(255,255,255,0.04); color: var(--muted); font-size: 10.5px; font-weight: 800; cursor: pointer;
+    text-align: center;
+  }
+  .ptab.active { background: rgba(163, 230, 53, 0.18); border-color: var(--lime); color: var(--lime); }
+
+  .list-col { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+  .item-row {
+    width: 100%; text-align: left; padding: 12px; border-radius: 15px;
+    border: 1px solid var(--border); background: rgba(255,255,255,0.04); color: #fff; cursor: pointer;
+  }
+  .item-row:hover { border-color: var(--lime); }
+  .ir-top { display: flex; justify-content: space-between; align-items: center; font-weight: 900; font-size: 13.5px; margin-bottom: 4px; gap: 6px; }
+  .ir-meta { font-size: 11.5px; color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { padding: 2px 7px; border-radius: 7px; font-size: 10px; font-weight: 800; background: rgba(163,230,53,0.16); color: var(--lime); }
+  .chip.sky { background: rgba(56,189,248,0.18); color: #bae6fd; }
+  .chip.amb { background: rgba(245,158,11,0.2); color: #fde68a; }
+
+  .xp-bar { width: 100%; height: 8px; border-radius: 99px; background: rgba(255,255,255,0.1); overflow: hidden; margin: 6px 0 12px; }
+  .xp-fill { height: 100%; background: linear-gradient(90deg, #84cc16, #22c55e); }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- HUD -->
+  <div class="hud-top">
+    <div class="hud-left">
+      <div class="money-chip">
+        <span style="color:#a3e635" id="hudWallet">5 000 ₸</span>
+        <span class="lvl-badge" id="hudLevel">УР. 1</span>
+        <span style="color:#facc15" id="hudRating">5.0 ★</span>
+      </div>
+      <div class="minimap-box">
+        <canvas id="minimapCanvas" width="118" height="118"></canvas>
+        <div class="mm-street" id="mmStreet">пр. Абая • Центр</div>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <div class="icon-bar">
+        <button class="ico-btn lime" id="phoneBtn" title="Смартфон курьера">📱</button>
+        <button class="ico-btn" id="camBtn" title="Камера">🎥</button>
+        <button class="ico-btn" id="settingsQuickBtn" title="Настройки и графика">⚙️</button>
+        <button class="ico-btn" id="homeBtn" title="Главное меню">🏠</button>
+      </div>
+      <div class="vitals-pill">
+        <span id="vEnergy">⚡100%</span>
+        <span id="vHunger">🍔100%</span>
+        <span id="vMode">🚲 На байке</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ACTIVE ORDER BANNER -->
+  <div class="hud-center" id="hudOrderWrap">
+    <div class="order-banner">
+      <div class="ob-top" id="obTop">🟠 Забрать: Донер на Арбате (140 м)</div>
+      <div class="ob-sub" id="obSub">Доставка: пр. Достык • Осталось: 58с</div>
+    </div>
+  </div>
+
+  <div class="speed-ring">
+    <div class="sp-num" id="speedNum">0</div>
+    <div class="sp-unit">КМ/Ч</div>
+  </div>
+
+  <button class="action-prompt" id="actionPrompt">📦 Забрать заказ (E)</button>
+  <div class="chat-bubble" id="chatBubble"><div class="chat-sender" id="chatSender">💬 Клиент</div><div id="chatText"></div></div>
+  <div class="npc-shout" id="npcShout"></div>
+  <div class="toast" id="toast"></div>
+
+  <!-- TOUCH CONTROLS -->
+  <div class="joy-wrap" id="joyWrap"><div class="joy-knob" id="joyKnob"></div></div>
+  <div class="right-controls">
+    <button class="ctrl-circle" id="mountBtn"><span>🚶</span><small style="font-size:9px">Спеш.</small></button>
+    <button class="ctrl-circle ctrl-brake" id="brakeBtn"><span>🛑</span><small style="font-size:9px">Стоп</small></button>
+    <button class="ctrl-circle ctrl-gas" id="gasBtn"><span>⚡</span><small style="font-size:10px">ГАЗ</small></button>
+  </div>
+
+  <!-- MAIN SCREEN OVERLAY -->
+  <div class="overlay" id="mainMenuOverlay">
+    <div class="card">
+      <div class="brand-tag">ALMATY COURIER • OPEN WORLD • FULL EDITION</div>
+      <h1>ALMATY COURIER</h1>
+      <p class="sub">Полный 3D открытый мир Алматы (Центр, Медеу, Сайран, Орбита): 11 видов транспорта от велосипеда до авто, тюнинг, 30 уровней, сюжет, жильё, 4 сезона, достижения и собственная логистическая компания!</p>
+
+      <div class="stat-grid">
+        <div class="stat-cell"><div class="stat-v" style="color:#a3e635" id="menuMoney">5 000 ₸</div><div class="stat-l">Кошелёк</div></div>
+        <div class="stat-cell"><div class="stat-v" style="color:#38bdf8" id="menuLvl">Ур. 1/30</div><div class="stat-l" id="menuRank">Новичок</div></div>
+        <div class="stat-cell"><div class="stat-v" style="color:#facc15" id="menuRating">5.0 ★</div><div class="stat-l">Рейтинг</div></div>
+      </div>
+
+      <div id="accountBox" style="margin-bottom:10px">
+        <input id="regNick" class="reg-inp" maxlength="18" placeholder="Твой ник курьера (например: Arman_02)">
+        <select id="regDistrict" class="reg-inp">
+          <option value="Медеуский">Медеуский район</option>
+          <option value="Бостандыкский">Бостандыкский район</option>
+          <option value="Алмалинский">Алмалинский район</option>
+          <option value="Ауэзовский">Ауэзовский район</option>
+          <option value="Жетысуский">Жетысуский район</option>
+          <option value="Турксибский">Турксибский район</option>
+        </select>
+      </div>
+      <button class="primary-btn" id="playStartBtn">▶ Начать игру в Алматы</button>
+      <div class="menu-grid">
+        <button class="sec-btn" id="menuOrdersBtn">📱 Заказы</button>
+        <button class="sec-btn" id="menuGarageBtn">🚲 Гараж</button>
+        <button class="sec-btn" id="menuProfileBtn">👤 Профиль (30 ур.)</button>
+        <button class="sec-btn" id="menuSettingsBtn">⚙️ Настройки</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- IN-GAME SMARTPHONE OVERLAY -->
+  <div class="overlay hidden" id="phoneOverlay">
+    <div class="card">
+      <div class="brand-tag">📱 СМАРТФОН КУРЬЕРА • KZT</div>
+      <div class="phone-tabs">
+        <button class="ptab active" data-tab="orders">📦 Заказы</button>
+        <button class="ptab" data-tab="garage">🛵 Гараж</button>
+        <button class="ptab" data-tab="business">🏢 Бизнес</button>
+        <button class="ptab" data-tab="story">📖 Сюжет</button>
+        <button class="ptab" data-tab="quests">🏆 Квесты</button>
+        <button class="ptab" data-tab="bank">💳 Банк</button>
+        <button class="ptab" data-tab="chat">💬 Чат</button>
+        <button class="ptab" data-tab="top">🏆 Топ</button>
+        <button class="ptab" data-tab="life">🏠 Жизнь</button>
+        <button class="ptab" data-tab="profile">⭐ 30 Ур.</button>
+      </div>
+      <div id="phoneBody"></div>
+      <button class="sec-btn" id="closePhoneBtn" style="margin-top:8px">Закрыть смартфон</button>
+    </div>
+  </div>
+
+  <!-- SETTINGS OVERLAY -->
+  <div class="overlay hidden" id="settingsOverlay">
+    <div class="card">
+      <div class="brand-tag">⚙️ НАСТРОЙКИ И ОПТИМИЗАЦИЯ</div>
+      <h2>Графика и атмосфера</h2>
+      <p class="sub">Выбери профиль производительности под свой смартфон и время суток в Алматы.</p>
+
+      <div style="font-size:11px;font-weight:800;color:#94a3b8;margin-bottom:6px">ПРОФИЛЬ ГРАФИКИ</div>
+      <div class="menu-grid" style="grid-template-columns:repeat(3,1fr);margin-top:0;margin-bottom:12px">
+        <button class="sec-btn" data-gfx="low">Низкий</button>
+        <button class="sec-btn" data-gfx="medium">Средний</button>
+        <button class="sec-btn" data-gfx="high">Высокий</button>
+      </div>
+
+      <div style="font-size:11px;font-weight:800;color:#94a3b8;margin-bottom:6px">ВРЕМЯ СУТОК И ПОГОДА</div>
+      <div class="menu-grid" style="grid-template-columns:repeat(3,1fr);margin-top:0;margin-bottom:12px">
+        <button class="sec-btn" data-time="day">☀️ День</button>
+        <button class="sec-btn" data-time="evening">🌆 Вечер</button>
+        <button class="sec-btn" data-time="night">🌙 Ночь</button>
+      </div>
+      <div style="font-size:11px;font-weight:800;color:#94a3b8;margin-bottom:6px">СЕЗОН И ПОГОДА</div>
+      <div class="menu-grid" style="grid-template-columns:repeat(4,1fr);margin-top:0;margin-bottom:10px">
+        <button class="sec-btn" data-season="spring">🌸 Весна</button>
+        <button class="sec-btn" data-season="summer">☀️ Лето</button>
+        <button class="sec-btn" data-season="autumn">🍂 Осень</button>
+        <button class="sec-btn" data-season="winter">❄️ Зима</button>
+      </div>
+      <div class="menu-grid" style="margin-top:0;margin-bottom:12px">
+        <button class="sec-btn" id="rainToggleBtn">🌧️ Осадки: ВЫКЛ</button>
+        <button class="sec-btn" id="soundToggleBtn">🔊 Звук: ВКЛ</button>
+      </div>
+
+      <button class="primary-btn" id="closeSettingsBtn">Применить и играть</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ==================== TELEGRAM MINI APP BRIDGE ====================
+  const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+  if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
+  function haptic(kind) {
+    try {
+      if (tg && tg.HapticFeedback) { tg.HapticFeedback.impactOccurred(kind || 'light'); return; }
+      if (navigator.vibrate) navigator.vibrate(kind === 'heavy' ? 100 : 22);
+    } catch (e) {}
+  }
+
+  // ==================== AUDIO SYNTH ====================
+  let audioCtx = null;
+  let soundOn = true;
+  function ensureAudio() {
+    if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function tone(f, d, t, v, s) {
+    if (!soundOn || !audioCtx) return;
+    try {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = t || 'triangle'; o.frequency.setValueAtTime(f, audioCtx.currentTime);
+      if (s) o.frequency.exponentialRampToValueAtTime(s, audioCtx.currentTime + d);
+      g.gain.setValueAtTime(v || 0.12, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + d);
+      o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + d);
+    } catch (e) {}
+  }
+  function sfxDing() { tone(720, 0.1, 'triangle', 0.14, 980); setTimeout(() => tone(1080, 0.15, 'triangle', 0.14, 1360), 90); }
+  function sfxHit() { tone(130, 0.22, 'sawtooth', 0.18, 45); }
+  function sfxWin() { tone(523, 0.12, 'triangle', 0.14); setTimeout(() => tone(659, 0.12, 'triangle', 0.14), 100); setTimeout(() => tone(784, 0.24, 'triangle', 0.15), 210); }
+
+  // Realistic Almaty Dual-Tone Car Horn (F4 349Hz + A4 440Hz + overtones through warm bandpass filter!)
+  function sfxHorn(doubleBlast) {
+    if (!soundOn || !audioCtx) return;
+    const playBlast = (delay, dur) => {
+      try {
+        const t0 = audioCtx.currentTime + delay;
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(1450, t0);
+        const master = audioCtx.createGain();
+        master.gain.setValueAtTime(0.001, t0);
+        master.gain.linearRampToValueAtTime(0.18, t0 + 0.025);
+        master.gain.setValueAtTime(0.17, t0 + dur - 0.04);
+        master.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+        filter.connect(master);
+        master.connect(audioCtx.destination);
+        [349.2, 440.0, 698.4, 880.0].forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          osc.type = idx < 2 ? 'sawtooth' : 'triangle';
+          osc.frequency.setValueAtTime(freq + (idx % 2 ? 1.5 : -1.5), t0);
+          const g = audioCtx.createGain();
+          g.gain.value = idx < 2 ? 0.42 : 0.14;
+          osc.connect(g); g.connect(filter);
+          osc.start(t0); osc.stop(t0 + dur + 0.02);
+        });
+      } catch (e) {}
+    };
+    playBlast(0, 0.22);
+    if (doubleBlast !== false) playBlast(0.28, 0.36);
+  }
+
+  let shoutTimer = null;
+  let lastShoutAt = 0;
+  function showNpcShout(text, withHorn) {
+    const now = performance.now();
+    if (now - lastShoutAt < 2200) return;
+    lastShoutAt = now;
+    if (withHorn) sfxHorn(true);
+    const el = document.getElementById('npcShout');
+    el.textContent = text;
+    el.classList.add('show');
+    clearTimeout(shoutTimer);
+    shoutTimer = setTimeout(() => el.classList.remove('show'), 2800);
+  }
+
+  const PED_SHOUTS = [
+    '😱 Пешеход: Ойбай! Куда прёшь по тротуару?!',
+    '🤬 Прохожий: Ты чё творишь, задавишь же!',
+    '😠 Алматинец: Эй, бауырым, абайласай! Тут люди ходят!',
+    '😱 Девушка: Ужас, эти мопедисты совсем обнаглели!'
+  ];
+  const DRIVER_SHOUTS = [
+    '🤬 Водитель: Эй, курьер, в зеркала смотри, ё-моё!',
+    '🤬 Таксист: Куда лезешь под колёса?! Би-бип!',
+    '🤬 Водитель: Права купил, а ездить не купил?!',
+    '🤬 Водитель: Бауырым, жолды жаппашы, пробка жиналды!'
+  ];
+  const REDLIGHT_SHOUTS = [
+    '🚨 Водитель: На красный попёр! Щас тебе Сергек прилетит! (-1 000 ₸)',
+    '🚨 Водитель: Совсем без тормозов на красный летит! (-1 000 ₸)'
+  ];
+
+  // Supabase Online Integration (Courier Players + Live Courier Chat)
+  const SB_URL = 'https://eadvymwbtxmqamosffos.supabase.co';
+  const SB_KEY = 'sb_publishable_fYrWepbxC7CzarWNfghd4A_vc-i-Jg7';
+  function sbHeaders(extra) {
+    const h = Object.assign({ 'apikey': SB_KEY }, extra || {});
+    if (SB_KEY.startsWith('eyJ')) h['Authorization'] = `Bearer ${SB_KEY}`;
+    return h;
+  }
+  async function syncCourierToCloud() {
+    if (!state.nick || state.nick === 'Курьер') return;
+    try {
+      await fetch(`${SB_URL}/rest/v1/courier_players`, {
+        method: 'POST',
+        headers: sbHeaders({ 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates' }),
+        body: JSON.stringify({
+          nick_key: state.nick.toLowerCase(),
+          nick: state.nick,
+          district: state.district || 'Медеуский',
+          level: getLevelInfo(state.xp).cur.level,
+          xp: state.xp,
+          wallet_kzt: state.wallet,
+          deliveries: state.deliveries
+        })
+      });
+    } catch (e) {}
+  }
+
+  let chatTimer = null;
+  function showClientChat(sender, text) {
+    document.getElementById('chatSender').textContent = sender;
+    document.getElementById('chatText').textContent = text;
+    const b = document.getElementById('chatBubble');
+    b.classList.add('show');
+    sfxDing();
+    clearTimeout(chatTimer);
+    chatTimer = setTimeout(() => b.classList.remove('show'), 4600);
+  }
+
+  // Optional Real .glb 3D Model Loader (drop models/courier.glb, models/moped.glb, models/car.glb in GitHub!)
+  const gltfLoader = (window.THREE && THREE.GLTFLoader) ? new THREE.GLTFLoader() : null;
+  const loadedModels = { moped: null, courier: null, car: null };
+  function tryLoadExternalGLB(key, url, targetHeight) {
+    if (!gltfLoader || !window.location.href.startsWith('http')) return;
+    gltfLoader.load(url, (gltf) => {
+      const root = gltf.scene;
+      const box = new THREE.Box3().setFromObject(root);
+      const size = new THREE.Vector3(); box.getSize(size);
+      const sc = targetHeight / Math.max(0.01, size.y);
+      root.scale.setScalar(sc);
+      root.traverse(obj => { if (obj.isMesh) { obj.castShadow = true; obj.receiveShadow = true; } });
+      loadedModels[key] = root;
+      if (key === 'moped' || key === 'courier') buildVehicleAndCharacter();
+    }, undefined, () => { /* fallback procedural mesh stays active cleanly */ });
+  }
+
+
+  // ==================== 30 LEVELS RPG SYSTEM ====================
+  const LEVEL_TITLES = [
+    'Новичок','Ученик','Начинающий курьер','Городской курьер','Опытный курьер',
+    'Профессионал','Мастер маршрутов','Скоростной курьер','Эксперт доставки','Ветеран города',
+    'Продвинутый курьер','Специалист','Старший курьер','Эксперт города','Элитный курьер',
+    'Мастер логистики','Инструктор курьеров','Руководитель смены','Менеджер доставки','Управляющий района',
+    'Региональный менеджер','Руководитель логистики','Предприниматель','Владелец малого бизнеса','Владелец службы доставки',
+    'Магнат логистики','Крупный предприниматель','Городской лидер доставки','Легенда Алматы','ALMATY LEGEND'
+  ];
+  const LEVELS = LEVEL_TITLES.map((title, i) => ({
+    level: i + 1,
+    title,
+    xpReq: Math.round(i * i * 115 + i * 70),
+    reward: i === 0 ? 0 : (i + 1) * 1200
+  }));
+  function getLevelInfo(xp) {
+    let cur = LEVELS[0], next = LEVELS[1];
+    for (let i = 0; i < LEVELS.length; i++) {
+      if (xp >= LEVELS[i].xpReq) { cur = LEVELS[i]; next = LEVELS[i + 1] || null; }
+    }
+    return { cur, next };
+  }
+
+  // ==================== VEHICLES & PROPERTIES ====================
+  const VEHICLES = [
+    { id: 'city_bike', cat: 'bike', name: 'Городской велосипед', icon: '🚲', maxSp: 19, accel: 24, turn: 3.1, price: 0, minLvl: 1, col: 0x84cc16, plate: 'BIKE 02' },
+    { id: 'sport_bike', cat: 'bike', name: 'Спортивный велосипед', icon: '🚴', maxSp: 23, accel: 28, turn: 3.3, price: 8500, minLvl: 1, col: 0x10b981, plate: 'VELO 02' },
+    { id: 'e_scooter', cat: 'scooter', name: 'Электросамокат 02', icon: '🛴', maxSp: 26, accel: 34, turn: 3.5, price: 16000, minLvl: 1, col: 0x38bdf8, plate: '020 SCO' },
+    { id: 'e_bike', cat: 'bike', name: 'Электровелосипед Pro', icon: '⚡🚲', maxSp: 32, accel: 38, turn: 3.3, price: 38000, minLvl: 2, col: 0x22c55e, plate: '007 EBI' },
+    { id: 'scooter_city', cat: 'moped', name: 'Городской скутер', icon: '🛵', maxSp: 37, accel: 42, turn: 3.4, price: 75000, minLvl: 3, col: 0xfacc15, plate: '102 ALA 02' },
+    { id: 'moped', cat: 'moped', name: 'Мопед Samurai 150', icon: '🛵', maxSp: 42, accel: 48, turn: 3.5, price: 120000, minLvl: 4, col: 0xf97316, plate: '777 ALA 02' },
+    { id: 'sport_moto', cat: 'moped', name: 'Спорт-байк Almaty', icon: '🏍️', maxSp: 54, accel: 60, turn: 3.8, price: 260000, minLvl: 6, col: 0xef4444, plate: '001 KAZ 02' },
+    { id: 'compact_car', cat: 'car', name: 'Хэтчбек для доставок', icon: '🚗', maxSp: 46, accel: 44, turn: 2.7, price: 420000, minLvl: 8, col: 0xe2e8f0, plate: '045 ALA 02' },
+    { id: 'sedan_car', cat: 'car', name: 'Седан Бизнес 02', icon: '🚘', maxSp: 52, accel: 50, turn: 2.8, price: 720000, minLvl: 11, col: 0x1e293b, plate: '070 KAZ 02' },
+    { id: 'delivery_van', cat: 'car', name: 'Фургон логистики', icon: '🚐', maxSp: 44, accel: 38, turn: 2.3, price: 1100000, minLvl: 14, col: 0xf59e0b, plate: '555 LOG 02' },
+    { id: 'suv_car', cat: 'car', name: 'Внедорожник Медеу', icon: '🚙', maxSp: 56, accel: 54, turn: 2.6, price: 1850000, minLvl: 18, col: 0x0f172a, plate: '777 VIP 02' }
+  ];
+
+  const PAINT_COLORS = [
+    { name: 'Лайм', hex: 0x84cc16, css: '#84cc16' },
+    { name: 'Оранж', hex: 0xf97316, css: '#f97316' },
+    { name: 'Небо', hex: 0x38bdf8, css: '#38bdf8' },
+    { name: 'Красный', hex: 0xef4444, css: '#ef4444' },
+    { name: 'Белый', hex: 0xf8fafc, css: '#f8fafc' },
+    { name: 'Чёрный', hex: 0x111827, css: '#111827' }
+  ];
+
+  const PROPERTIES = [
+    { id: 'hostel', name: 'Комната в хостеле (Тастак)', price: 0, energyMax: 100 },
+    { id: 'rent_room', name: 'Аренда студии (Сайран)', price: 65000, energyMax: 110 },
+    { id: 'apt_center', name: '1-комн. квартира (пр. Абая)', price: 240000, energyMax: 125 },
+    { id: 'esentai_loft', name: 'Апартаменты Есентай', price: 750000, energyMax: 145 },
+    { id: 'medeu_villa', name: 'Коттедж в Медеу', price: 2200000, energyMax: 180 }
+  ];
+
+  const STORY_CHAPTERS = [
+    { id: 'ch1', title: 'Глава 1: Первый день в Алматы', desc: 'Выполни свою первую доставку по городу.', check: (s) => s.deliveries >= 1, reward: 2500, xp: 80 },
+    { id: 'ch2', title: 'Глава 2: Свои на районе', desc: 'Выполни 3 доставки и заработай репутацию.', check: (s) => s.deliveries >= 3, reward: 6000, xp: 160 },
+    { id: 'ch3', title: 'Глава 3: Свои колёса', desc: 'Купи любой новый транспорт в гараже.', check: (s) => s.ownedVehicles.length >= 2, reward: 12000, xp: 240 },
+    { id: 'ch4', title: 'Глава 4: Горные маршруты', desc: 'Достигни 4 уровня и выполни заказ в Медеу или Достык.', check: (s) => getLevelInfo(s.xp).cur.level >= 4 && s.medeuDone, reward: 22000, xp: 400 },
+    { id: 'ch5', title: 'Глава 5: Своя крыша', desc: 'Приобрети новое жильё в Алматы.', check: (s) => s.ownedProperties.length >= 2, reward: 45000, xp: 650 },
+    { id: 'ch6', title: 'Глава 6: Империя доставки 02', desc: 'Открой собственную логистическую компанию и найми курьера.', check: (s) => s.company && s.company.couriers >= 1, reward: 120000, xp: 1500 }
+  ];
+
+  const ACHIEVEMENTS = [
+    { id: 'a_first', name: 'Первая доставка', reward: 1500, check: (s) => s.deliveries >= 1 },
+    { id: 'a_10', name: '10 доставок по Алматы', reward: 8000, check: (s) => s.deliveries >= 10 },
+    { id: 'a_night', name: 'Ночной курьер', reward: 4000, check: (s) => s.nightDone },
+    { id: 'a_rain', name: 'Доставка в непогоду', reward: 4000, check: (s) => s.rainDone },
+    { id: 'a_medeu', name: 'Покоритель Медеу', reward: 6000, check: (s) => s.medeuDone },
+    { id: 'a_moped', name: 'Первый мопед', reward: 10000, check: (s) => s.ownedVehicles.some(id => id === 'moped' || id === 'scooter_city' || id === 'sport_moto') },
+    { id: 'a_car', name: 'Первый автомобиль', reward: 30000, check: (s) => s.ownedVehicles.some(id => id.includes('car') || id.includes('van')) },
+    { id: 'a_home', name: 'Своя квартира', reward: 25000, check: (s) => s.ownedProperties.length >= 2 },
+    { id: 'a_biz', name: 'Владелец компании', reward: 50000, check: (s) => Boolean(s.company && s.company.active) }
+  ];
+
+  // ==================== PLAYER SAVE STATE ====================
+  const SAVE_KEY = 'almaty_courier_ow_v1';
+  let state = {
+    nick: '', district: 'Медеуский', wallet: 5000, bank: 0, xp: 0, ratingSum: 5.0, ratingCount: 1, deliveries: 0,
+    vehicleId: 'city_bike', ownedVehicles: ['city_bike'], vehicleDurability: 100,
+    propertyId: 'hostel', ownedProperties: ['hostel'],
+    energy: 100, hunger: 100, mood: 100,
+    history: [{ txt: 'Старт в Алматы', amt: 5000 }],
+    gfx: 'medium', timeOfDay: 'day', rain: false, season: 'summer',
+    paintHex: null, engineLvl: 1, brakeLvl: 1, fuel: 100,
+    claimedStory: [], claimedAch: [], dailyCount: 0, dailyClaimed: false,
+    nightDone: false, rainDone: false, medeuDone: false,
+    company: { active: false, name: 'ALMATY EXPRESS 02', officeLvl: 0, couriers: 0, vans: 0, vault: 0 }
+  };
+  try { const raw = localStorage.getItem(SAVE_KEY); if (raw) Object.assign(state, JSON.parse(raw)); } catch (e) {}
+  function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {} }
+  function getVehicle() { return VEHICLES.find(v => v.id === state.vehicleId) || VEHICLES[0]; }
+  function addTx(txt, amt) {
+    state.history.unshift({ txt, amt });
+    if (state.history.length > 15) state.history.pop();
+  }
+
+  // ==================== PROCEDURAL STYLIZED-REALISTIC PBR TEXTURES ====================
+  function makeCobbleAsphaltTex() {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const x = c.getContext('2d');
+    x.fillStyle = '#374151'; x.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 2400; i++) {
+      const v = 42 + Math.floor(Math.random() * 44);
+      x.fillStyle = `rgb(${v},${v + 2},${v + 6})`;
+      x.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(18, 2);
+    return t;
+  }
+
+  function makeHexSidewalkTex() {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const x = c.getContext('2d');
+    x.fillStyle = '#9ca3af'; x.fillRect(0, 0, 256, 256);
+    x.strokeStyle = '#6b7280'; x.lineWidth = 2;
+    for (let ry = 0; ry < 256; ry += 24) {
+      for (let rx = 0; rx < 256; rx += 28) {
+        const ox = (ry / 24) % 2 === 0 ? 0 : 14;
+        x.fillStyle = (rx + ry) % 48 === 0 ? '#a8b0bc' : '#949ca8';
+        x.fillRect(rx + ox, ry, 25, 21);
+        x.strokeRect(rx + ox, ry, 25, 21);
+      }
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(8, 8);
+    return t;
+  }
+
+  function makeFacadeTex(wallHex, shopHex, winGlow) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 512;
+    const x = c.getContext('2d');
+    x.fillStyle = wallHex; x.fillRect(0, 0, 256, 512);
+    // Ground floor shopfront
+    x.fillStyle = '#1f2937'; x.fillRect(0, 410, 256, 102);
+    x.fillStyle = shopHex; x.fillRect(10, 404, 236, 18);
+    x.fillStyle = '#93c5fd'; x.fillRect(18, 430, 95, 70); x.fillRect(138, 430, 98, 70);
+    // Upper floor realistic windows + balconies
+    for (let y = 26; y < 385; y += 52) {
+      for (let xx = 18; xx < 236; xx += 56) {
+        x.fillStyle = '#1e293b'; x.fillRect(xx, y, 38, 34);
+        x.fillStyle = Math.random() < 0.45 ? winGlow : '#334155';
+        x.fillRect(xx + 3, y + 3, 32, 28);
+        x.fillStyle = 'rgba(255,255,255,0.22)'; x.fillRect(xx + 3, y + 3, 14, 10);
+      }
+    }
+    return new THREE.CanvasTexture(c);
+  }
+
+  function makeSignTex(title, sub, bg, fg) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 140;
+    const x = c.getContext('2d');
+    x.fillStyle = bg; x.fillRect(0, 0, 512, 140);
+    x.strokeStyle = fg; x.lineWidth = 8; x.strokeRect(6, 6, 500, 128);
+    x.fillStyle = fg; x.font = 'bold 42px sans-serif'; x.textAlign = 'center';
+    x.fillText(title, 256, 60);
+    if (sub) { x.fillStyle = '#e2e8f0'; x.font = 'bold 26px sans-serif'; x.fillText(sub, 256, 108); }
+    return new THREE.CanvasTexture(c);
+  }
+
+  function makeBagTex() {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const x = c.getContext('2d');
+    x.fillStyle = '#65a30d'; x.fillRect(0, 0, 256, 256);
+    x.strokeStyle = '#ecfccb'; x.lineWidth = 10; x.strokeRect(12, 12, 232, 232);
+    x.fillStyle = '#0f172a'; x.fillRect(48, 52, 160, 74);
+    x.fillStyle = '#a3e635'; x.font = 'bold 44px sans-serif'; x.textAlign = 'center';
+    x.fillText('02', 128, 104);
+    x.fillStyle = '#ffffff'; x.font = 'bold 30px sans-serif';
+    x.fillText('ALMATY', 128, 174);
+    x.font = 'bold 24px sans-serif';
+    x.fillText('COURIER', 128, 212);
+    return new THREE.CanvasTexture(c);
+  }
+
+  // ==================== THREE.JS SCENE & REALISTIC LIGHTING ====================
+  const canvas = document.getElementById('gameCanvas');
+  const mmCanvas = document.getElementById('minimapCanvas');
+  const mmCtx = mmCanvas.getContext('2d');
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.4, 520);
+
+  const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x334155, 0.9);
+  scene.add(hemiLight);
+
+  const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.15);
+  sunLight.position.set(70, 120, 50);
+  sunLight.castShadow = true;
+  sunLight.shadow.camera.left = -110; sunLight.shadow.camera.right = 110;
+  sunLight.shadow.camera.top = 110; sunLight.shadow.camera.bottom = -110;
+  sunLight.shadow.camera.near = 10; sunLight.shadow.camera.far = 320;
+  scene.add(sunLight);
+
+  // ==================== ALMATY CENTER 3D WORLD ====================
+  const ROAD_COORDS = [-120, -40, 40, 120];
+  const EW_STREETS = ['ул. Жибек Жолы (Арбат)', 'ул. Толе би', 'пр. Абая', 'пр. Аль-Фараби'];
+  const NS_STREETS = ['ул. Байтурсынова', 'пр. Абылай хана', 'пр. Назарбаева', 'пр. Достык'];
+  const WORLD_HALF = 166;
+  const ROAD_W = 14;
+  const colliders = [];
+
+  const sidewalkTex = makeHexSidewalkTex();
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(WORLD_HALF * 2 + 100, WORLD_HALF * 2 + 100),
+    new THREE.MeshStandardMaterial({ map: sidewalkTex, roughness: 0.88 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  const roadTex = makeCobbleAsphaltTex();
+  const roadMat = new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.72, metalness: 0.08 });
+  const yellowMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+  const whiteMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+  const curbRedMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.7 });
+
+  ROAD_COORDS.forEach(rc => {
+    const ew = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_HALF * 2, ROAD_W), roadMat);
+    ew.rotation.x = -Math.PI / 2; ew.position.set(0, 0.04, rc); ew.receiveShadow = true; scene.add(ew);
+
+    const ns = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W, WORLD_HALF * 2), roadMat);
+    ns.rotation.x = -Math.PI / 2; ns.position.set(rc, 0.05, 0); ns.receiveShadow = true; scene.add(ns);
+
+    // Double yellow center lines (like reference screenshot!)
+    [-0.22, 0.22].forEach(off => {
+      const y1 = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_HALF * 2, 0.16), yellowMat);
+      y1.rotation.x = -Math.PI / 2; y1.position.set(0, 0.07, rc + off); scene.add(y1);
+      const y2 = new THREE.Mesh(new THREE.PlaneGeometry(0.16, WORLD_HALF * 2), yellowMat);
+      y2.rotation.x = -Math.PI / 2; y2.position.set(rc + off, 0.07, 0); scene.add(y2);
+    });
+  });
+
+  // Crosswalks at intersections
+  ROAD_COORDS.forEach(rx => {
+    ROAD_COORDS.forEach(rz => {
+      for (let s = -4.5; s <= 4.5; s += 1.5) {
+        const c1 = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 2.8), whiteMat);
+        c1.rotation.x = -Math.PI / 2; c1.position.set(rx + s, 0.08, rz + 8.5); scene.add(c1);
+        const c2 = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.7), whiteMat);
+        c2.rotation.x = -Math.PI / 2; c2.position.set(rx + 8.5, 0.08, rz + s); scene.add(c2);
+      }
+    });
+  });
+
+  // Zailiyskiy Alatau Mountains on South horizon (+Z)
+  for (let i = -5; i <= 5; i++) {
+    const h = 58 + Math.abs(Math.sin(i * 1.3)) * 48;
+    const r = 52 + (i % 2) * 14;
+    const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6), new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.95 }));
+    m.position.set(i * 62, h * 0.45, 290); scene.add(m);
+    const snow = new THREE.Mesh(new THREE.ConeGeometry(r * 0.44, h * 0.44, 6), new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.85 }));
+    snow.position.set(i * 62, h * 0.72, 290); scene.add(snow);
+  }
+
+  // Park 28 Panfilovtsev in Center (0, 0)
+  const parkMesh = new THREE.Mesh(new THREE.PlaneGeometry(58, 58), new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.95 }));
+  parkMesh.rotation.x = -Math.PI / 2; parkMesh.position.set(0, 0.06, 0); parkMesh.receiveShadow = true; scene.add(parkMesh);
+  const monument = new THREE.Mesh(new THREE.BoxGeometry(5, 11, 5), new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.5 }));
+  monument.position.set(0, 5.5, 0); monument.castShadow = true; scene.add(monument);
+
+  function addTree(x, z) {
+    const g = new THREE.Group();
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 3.8, 7), new THREE.MeshStandardMaterial({ color: 0x713f12, roughness: 0.9 }));
+    tr.position.y = 1.9; tr.castShadow = true; g.add(tr);
+    const cr = new THREE.Mesh(new THREE.DodecahedronGeometry(2.7, 0), new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.85 }));
+    cr.position.y = 5.4; cr.castShadow = true; g.add(cr);
+    g.position.set(x, 0, z); scene.add(g);
+  }
+  [[-22,-22],[22,-22],[-22,22],[22,22],[-22,0],[22,0],[0,-22],[0,22]].forEach(([x,z]) => addTree(x,z));
+
+  // Almaty Landmarks & Textured Urban Blocks
+  const BLOCKS = [
+    { cx: 80, cz: -80, title: 'АРБАТ • ЖИБЕК ЖОЛЫ', sub: 'Кафе и магазины', h: 22, wall: '#9a7b69', shop: '#0ea5e9' },
+    { cx: 80, cz: 0, title: 'ГОСТИНИЦА КАЗАХСТАН', sub: 'пр. Достык • Абая', h: 48, wall: '#cbd5e1', shop: '#eab308' },
+    { cx: 80, cz: 80, title: 'DOSTYK PLAZA', sub: 'ТРЦ • Премиум заказы', h: 28, wall: '#475569', shop: '#38bdf8' },
+    { cx: 0, cz: 80, title: 'ПЛОЩАДЬ РЕСПУБЛИКИ', sub: 'БЦ Нурлы Тау', h: 38, wall: '#334155', shop: '#22c55e' },
+    { cx: -80, cz: 80, title: 'ЖК РАМС СИТИ', sub: 'Бостандыкский р-н', h: 34, wall: '#64748b', shop: '#a3e635' },
+    { cx: -80, cz: 0, title: 'ПР. АБАЯ • ЦИРК', sub: 'Центральный район', h: 26, wall: '#78716c', shop: '#f97316' },
+    { cx: -80, cz: -80, title: 'ПЛОЩАДЬ АСТАНА', sub: 'ул. Толе би', h: 24, wall: '#8d7b68', shop: '#ec4899' },
+    { cx: 0, cz: -80, title: 'УЛ. ПАНФИЛОВА', sub: 'Пешеходная зона', h: 22, wall: '#94a3b8', shop: '#10b981' }
+  ];
+
+  BLOCKS.forEach(b => {
+    const tex = makeFacadeTex(b.wall, b.shop, '#fef08a');
+    const b1 = new THREE.Mesh(new THREE.BoxGeometry(26, b.h, 24), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.72 }));
+    b1.position.set(b.cx - 8, b.h / 2, b.cz - 6); b1.castShadow = true; b1.receiveShadow = true; scene.add(b1);
+    colliders.push({ minX: b.cx - 22, maxX: b.cx + 6, minZ: b.cz - 19, maxZ: b.cz + 7 });
+
+    const b2 = new THREE.Mesh(new THREE.BoxGeometry(18, b.h * 0.65, 18), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75 }));
+    b2.position.set(b.cx + 15, (b.h * 0.65) / 2, b.cz + 14); b2.castShadow = true; b2.receiveShadow = true; scene.add(b2);
+    colliders.push({ minX: b.cx + 5, maxX: b.cx + 25, minZ: b.cz + 4, maxZ: b.cz + 24 });
+
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(18, 4.8), new THREE.MeshBasicMaterial({ map: makeSignTex(b.title, b.sub, '#0f172a', '#a3e635'), side: THREE.DoubleSide }));
+    sign.position.set(b.cx - 8, b.h + 3.4, b.cz - 6); scene.add(sign);
+
+    // Streetlamp & tree on block corner
+    addTree(b.cx + 24, b.cz - 22);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 7.5, 6), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+    pole.position.set(b.cx - 26, 3.75, b.cz + 24); scene.add(pole);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+    lamp.position.set(b.cx - 26, 7.6, b.cz + 24); scene.add(lamp);
+  });
+
+
+  // Authentic Almaty Aryks (concrete irrigation ditches along road curbs)
+  const arykMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.2, metalness: 0.35 });
+  ROAD_COORDS.forEach(rc => {
+    [-7.6, 7.6].forEach(side => {
+      const a1 = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_HALF * 2, 0.65), arykMat);
+      a1.rotation.x = -Math.PI / 2; a1.position.set(0, 0.06, rc + side); scene.add(a1);
+      const a2 = new THREE.Mesh(new THREE.PlaneGeometry(0.65, WORLD_HALF * 2), arykMat);
+      a2.rotation.x = -Math.PI / 2; a2.position.set(rc + side, 0.06, 0); scene.add(a2);
+    });
+  });
+
+  // Bilingual Kazakh / Russian Almaty Shopfront Signs along blocks
+  const KZ_SHOPS = [
+    ['ДҮКЕН 24/7', 'Продукты • Напитки', '#064e3b', '#a3e635'],
+    ['АСХАНА • ЛАГМАН', 'Бешбармақ • Самса', '#7c2d12', '#fde047'],
+    ['ДӘРІХАНА', 'Аптека 24 сағат', '#1e3a8a', '#38bdf8'],
+    ['ДОНЕР • ШАШЛЫК', 'Ыстық • Алматы 02', '#7f1d1d', '#fbbf24'],
+    ['АВТОЖУУ • СТО', 'Мойка • Шиномонтаж', '#0f172a', '#22d3ee'],
+    ['КОФЕЙНЯ 02', 'Эспрессо • Выпечка', '#3b0764', '#f472b6']
+  ];
+  BLOCKS.forEach((b, idx) => {
+    const sh = KZ_SHOPS[idx % KZ_SHOPS.length];
+    const shopSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(11, 2.8),
+      new THREE.MeshBasicMaterial({ map: makeSignTex(sh[0], sh[1], sh[2], sh[3]), side: THREE.DoubleSide })
+    );
+    shopSign.position.set(b.cx - 8, 5.2, b.cz + 6.3);
+    scene.add(shopSign);
+  });
+
+  // Working 3D Traffic Lights at 4 Central Intersections (Cars stop on Red!)
+  const trafficLights = [];
+  [[-40, -40], [40, -40], [-40, 40], [40, 40]].forEach(([ix, iz], idx) => {
+    const g = new THREE.Group();
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 6.2, 6), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+    pole.position.y = 3.1; g.add(pole);
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.9, 0.55), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+    box.position.y = 5.6; g.add(box);
+    const rBulb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    rBulb.position.set(0, 6.1, 0.3); g.add(rBulb);
+    const gBulb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+    gBulb.position.set(0, 5.15, 0.3); g.add(gBulb);
+    g.position.set(ix + 8.6, 0, iz + 8.6);
+    scene.add(g);
+    trafficLights.push({ x: ix, z: iz, phase: idx * 3.5, ewRed: false, rBulb, gBulb });
+  });
+
+  // Pickup & Drop-off Locations
+  const PICKUPS = [
+    { name: 'Донер на Арбате', cat: 'Доставка еды', item: '🌯 2 Донера + Айран', x: 52, z: -112 },
+    { name: 'Кофейня на Панфилова', cat: 'Доставка еды', item: '☕ Капучино + Круассаны', x: 24, z: -48 },
+    { name: 'Magnum Express Абая', cat: 'Продукты', item: '🛒 Пакет продуктов', x: -52, z: 32 },
+    { name: 'БЦ Нурлы Тау', cat: 'Документы', item: '📄 Срочный договор', x: 28, z: 112 },
+    { name: 'Dostyk Plaza', cat: 'Премиум', item: '🎁 Подарочный бокс', x: 112, z: 48 }
+  ];
+  const DROPOFFS = [
+    { name: 'ЖК Рамс Сити (Подъезд 2)', x: -112, z: 48, barrier: true },
+    { name: 'Гостиница Казахстан (Вход)', x: 112, z: -32 },
+    { name: 'Площадь Астана (Офис 14)', x: -52, z: -112 },
+    { name: 'ЖК на Назарбаева 120', x: 48, z: 112, barrier: true },
+    { name: 'Парк 28 панфиловцев', x: 24, z: 24 },
+    { name: 'Горная дорога Медеу', x: 112, z: 120, isMedeu: true },
+    { name: 'Озеро Сайран (Ауэзовский)', x: -112, z: -32 }
+  ];
+
+
+  // Visible 3D Red-and-White Striped ЖК Barriers (blocking vehicles, passable on foot!)
+  const barriers = [];
+  DROPOFFS.filter(d => d.barrier).forEach(d => {
+    const g = new THREE.Group();
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.3, 0.6), new THREE.MeshStandardMaterial({ color: 0xf97316 }));
+    post.position.set(-2.6, 0.65, 0); post.castShadow = true; g.add(post);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.18, 0.18), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+    arm.position.set(0, 1.15, 0); arm.castShadow = true; g.add(arm);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.2, 0.2), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    stripe.position.set(-0.9, 1.15, 0); g.add(stripe);
+    const stripe2 = stripe.clone(); stripe2.position.set(1.2, 1.15, 0); g.add(stripe2);
+    g.position.set(d.x - 4.2, 0, d.z - 4.2);
+    scene.add(g);
+    barriers.push({ x: d.x - 4.2, z: d.z - 4.2 });
+  });
+
+  // Glowing 3D Beacon + NPC Client waiting at Dropoff!
+  const beacon = new THREE.Group();
+  const bBeam = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 42, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.26, side: THREE.DoubleSide, depthWrite: false }));
+  bBeam.position.y = 21; beacon.add(bBeam);
+  const bRing = new THREE.Mesh(new THREE.RingGeometry(2.8, 4.0, 24), new THREE.MeshBasicMaterial({ color: 0xf97316, side: THREE.DoubleSide }));
+  bRing.rotation.x = -Math.PI / 2; bRing.position.y = 0.16; beacon.add(bRing);
+  beacon.visible = false;
+  scene.add(beacon);
+
+  // NPC Client Mesh
+  const clientNpc = new THREE.Group();
+  const cBody = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.0, 0.42), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
+  cBody.position.y = 1.25; cBody.castShadow = true; clientNpc.add(cBody);
+  const cLegs = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.78, 0.36), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+  cLegs.position.y = 0.39; clientNpc.add(cLegs);
+  const cHead = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 10), new THREE.MeshStandardMaterial({ color: 0xfde68a }));
+  cHead.position.y = 1.98; clientNpc.add(cHead);
+  clientNpc.visible = false;
+  scene.add(clientNpc);
+
+  // ==================== DETAILED COURIER + BIKE/MOPED MESH (MOUNT & DISMOUNT!) ====================
+  const bagTex = makeBagTex();
+  let bikeMesh = new THREE.Group();
+  let riderOnBike = null;
+  let headBeam = null;
+
+  let footMesh = new THREE.Group();
+  let footLegL = null, footLegR = null;
+
+  function buildVehicleAndCharacter() {
+    scene.remove(bikeMesh);
+    bikeMesh = new THREE.Group();
+    const v = getVehicle();
+
+    // Wheels
+    const tireMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9 });
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.7, roughness: 0.3 });
+    [-0.95, 0.95].forEach(wz => {
+      const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.24, 14), tireMat);
+      tire.rotation.z = Math.PI / 2; tire.position.set(0, 0.44, wz); tire.castShadow = true; bikeMesh.add(tire);
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.26, 10), rimMat);
+      rim.rotation.z = Math.PI / 2; rim.position.set(0, 0.44, wz); bikeMesh.add(rim);
+    });
+
+    const paint = state.paintHex || v.col;
+    if (v.cat !== 'car' && loadedModels.moped) { bikeMesh.add(loadedModels.moped.clone()); }
+    else if (v.cat === 'car' && loadedModels.car) { bikeMesh.add(loadedModels.car.clone()); }
+    if (v.cat === 'car') {
+      const carBody = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.92, 4.1), new THREE.MeshStandardMaterial({ color: paint, metalness: 0.55, roughness: 0.25 }));
+      carBody.position.set(0, 0.72, 0); carBody.castShadow = true; bikeMesh.add(carBody);
+      const carCab = new THREE.Mesh(new THREE.BoxGeometry(1.7, v.id === 'delivery_van' ? 1.1 : 0.7, v.id === 'delivery_van' ? 3.2 : 2.1), new THREE.MeshStandardMaterial({ color: v.id === 'delivery_van' ? paint : 0x0f172a, metalness: 0.6, roughness: 0.2 }));
+      carCab.position.set(0, v.id === 'delivery_van' ? 1.55 : 1.48, 0.1); carCab.castShadow = true; bikeMesh.add(carCab);
+    } else {
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.56, 1.95), new THREE.MeshStandardMaterial({ color: paint, metalness: 0.45, roughness: 0.32 }));
+      frame.position.set(0, 0.78, 0); frame.castShadow = true; bikeMesh.add(frame);
+    }
+    const handlebar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.95, 8), rimMat);
+    handlebar.rotation.z = Math.PI / 2; handlebar.position.set(0, 1.28, -0.68); bikeMesh.add(handlebar);
+
+    // Branded Lime ALMATY COURIER Thermal Box on rear!
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.86, 0.86), new THREE.MeshStandardMaterial({ map: bagTex, roughness: 0.45 }));
+    box.position.set(0, 1.48, 0.62); box.castShadow = true; bikeMesh.add(box);
+
+    // Rear License Plate 02
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.2), new THREE.MeshBasicMaterial({ map: makeSignTex(v.plate, '', '#f8fafc', '#0f172a') }));
+    plate.position.set(0, 0.68, 1.02); bikeMesh.add(plate);
+
+    // Rider seated on bike (Orange hoodie + helmet like reference screenshot!)
+    riderOnBike = new THREE.Group();
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.85, 0.44), new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.7 }));
+    torso.position.set(0, 1.56, -0.05); torso.castShadow = true; riderOnBike.add(torso);
+    const helm = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.25 }));
+    helm.position.set(0, 2.22, -0.08); helm.castShadow = true; riderOnBike.add(helm);
+    bikeMesh.add(riderOnBike);
+
+    headBeam = new THREE.Mesh(new THREE.ConeGeometry(2.4, 16, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.16, depthWrite: false }));
+    headBeam.rotation.x = Math.PI / 2; headBeam.position.set(0, 0.85, -8.8);
+    bikeMesh.add(headBeam);
+
+    scene.add(bikeMesh);
+
+    // On-Foot Courier Character
+    scene.remove(footMesh);
+    footMesh = new THREE.Group();
+    const fTorso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.88, 0.38), new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.75 }));
+    fTorso.position.y = 1.25; fTorso.castShadow = true; footMesh.add(fTorso);
+    const fBag = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.62, 0.32), new THREE.MeshStandardMaterial({ map: bagTex }));
+    fBag.position.set(0, 1.32, 0.34); footMesh.add(fBag);
+    const fHelm = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 12), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.4 }));
+    fHelm.position.y = 1.92; footMesh.add(fHelm);
+    footLegL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.76, 0.22), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+    footLegL.position.set(-0.16, 0.38, 0); footMesh.add(footLegL);
+    footLegR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.76, 0.22), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+    footLegR.position.set(0.16, 0.38, 0); footMesh.add(footLegR);
+    footMesh.visible = false;
+    scene.add(footMesh);
+  }
+
+  // ==================== TRAFFIC & PEDESTRIANS ====================
+  const aiCars = [];
+  const peds = [];
+  function buildNPCs() {
+    const carCols = [0xf8fafc, 0x2563eb, 0xdc2626, 0xfacc15, 0x1f2937, 0x10b981];
+    for (let i = 0; i < 20; i++) {
+      const horiz = i % 2 === 0;
+      const rc = ROAD_COORDS[i % ROAD_COORDS.length];
+      const dir = (i % 4 < 2) ? 1 : -1;
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.92, 4.3), new THREE.MeshStandardMaterial({ color: carCols[i % carCols.length], metalness: 0.55, roughness: 0.28 }));
+      body.position.y = 0.72; body.castShadow = true; g.add(body);
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.66, 2.2), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.7, roughness: 0.15 }));
+      cab.position.set(0, 1.46, -0.1); g.add(cab);
+      const x = horiz ? (-140 + Math.random() * 280) : (rc + dir * 3.4);
+      const z = horiz ? (rc - dir * 3.4) : (-140 + Math.random() * 280);
+      g.position.set(x, 0, z);
+      g.rotation.y = horiz ? (dir > 0 ? -Math.PI / 2 : Math.PI / 2) : (dir > 0 ? Math.PI : 0);
+      scene.add(g);
+      aiCars.push({ mesh: g, horiz, dir, sp: 10 + Math.random() * 8, x, z });
+    }
+    const shirts = [0x38bdf8, 0xf43f5e, 0xa3e635, 0xfbbf24, 0xe2e8f0];
+    for (let i = 0; i < 16; i++) {
+      const g = new THREE.Group();
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.9, 0.35), new THREE.MeshStandardMaterial({ color: shirts[i % shirts.length] }));
+      b.position.y = 1.15; b.castShadow = true; g.add(b);
+      const l = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.72, 0.3), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+      l.position.y = 0.36; g.add(l);
+      const h = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), new THREE.MeshStandardMaterial({ color: 0xfde68a }));
+      h.position.y = 1.82; g.add(h);
+      const horiz = i % 2 === 0;
+      const rc = ROAD_COORDS[i % ROAD_COORDS.length];
+      const x = horiz ? (-100 + Math.random() * 200) : (rc + 9.2);
+      const z = horiz ? (rc + 9.2) : (-100 + Math.random() * 200);
+      g.position.set(x, 0, z); scene.add(g);
+      peds.push({ mesh: g, horiz, dir: i % 3 === 0 ? 1 : -1, sp: 2.2 + Math.random(), x, z });
+    }
+  }
+
+  // Rain Pool
+  const rainGroup = new THREE.Group();
+  const rainDrops = [];
+  for (let i = 0; i < 160; i++) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.2, 0.06), new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.6 }));
+    m.position.set((Math.random() - 0.5) * 40, Math.random() * 18, (Math.random() - 0.5) * 40);
+    rainGroup.add(m); rainDrops.push(m);
+  }
+  rainGroup.visible = false;
+  scene.add(rainGroup);
+
+  // ==================== GRAPHICS & ATMOSPHERE PROFILES ====================
+  function applyGraphicsAndAtmosphere() {
+    const pr = state.gfx === 'low' ? 1 : (state.gfx === 'medium' ? 1.5 : Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(pr);
+    renderer.shadowMap.enabled = (state.gfx !== 'low');
+    sunLight.castShadow = (state.gfx !== 'low');
+
+    if (state.timeOfDay === 'night') {
+      scene.background = new THREE.Color(0x070b18);
+      scene.fog = new THREE.Fog(0x0c1326, 65, 240);
+      hemiLight.color.setHex(0x475569); sunLight.color.setHex(0x60a5fa); sunLight.intensity = 0.55;
+    } else if (state.timeOfDay === 'evening') {
+      scene.background = new THREE.Color(0x312e81);
+      scene.fog = new THREE.Fog(0x4338ca, 75, 270);
+      hemiLight.color.setHex(0xfdba74); sunLight.color.setHex(0xfb923c); sunLight.intensity = 0.95;
+    } else {
+      scene.background = new THREE.Color(0x7dd3fc);
+      scene.fog = new THREE.Fog(0xbae6fd, 90, 320);
+      hemiLight.color.setHex(0xffffff); sunLight.color.setHex(0xfffbeb); sunLight.intensity = 1.15;
+    }
+    if (headBeam) headBeam.visible = (state.timeOfDay !== 'day');
+    rainGroup.visible = !!state.rain;
+    roadMat.roughness = state.rain ? 0.22 : (state.season === 'winter' ? 0.38 : 0.72);
+    if (state.season === 'winter') {
+      parkMesh.material.color.setHex(0xe2e8f0);
+      ground.material.color.setHex(0xdbeafe);
+    } else if (state.season === 'autumn') {
+      parkMesh.material.color.setHex(0xb45309);
+      ground.material.color.setHex(0xcbd5e1);
+    } else if (state.season === 'spring') {
+      parkMesh.material.color.setHex(0x22c55e);
+      ground.material.color.setHex(0xe2e8f0);
+    } else {
+      parkMesh.material.color.setHex(0x15803d);
+      ground.material.color.setHex(0xffffff);
+    }
+    document.getElementById('rainToggleBtn').textContent = state.rain ? '🌧️ Дождь: ВКЛ' : '🌧️ Дождь: ВЫКЛ';
+    document.getElementById('soundToggleBtn').textContent = soundOn ? '🔊 Звук: ВКЛ' : '🔇 Звук: ВЫКЛ';
+  }
+
+  // ==================== PLAYER & ORDER RUNTIME ====================
+  let mode = 'menu'; // menu, play
+  let onBike = true;
+  let camMode = 0; // 0 = Close Over-Shoulder (like screenshot!), 1 = Mid, 2 = High
+  const player = { x: 40, z: -40, angle: 0, speed: 0, roll: 0 };
+  const bikePos = { x: 40, z: -40, angle: 0 };
+  let activeOrder = null;
+  let availableOrders = [];
+  let currentPhoneTab = 'orders';
+
+  const keys = { up: false, down: false, left: false, right: false, gas: false, brake: false };
+  const joy = { active: false, x: 0, y: 0 };
+
+  let toastT = null;
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg; el.classList.add('show');
+    clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2300);
+  }
+
+  function generateOrders() {
+    availableOrders = [];
+    const lvl = getLevelInfo(state.xp).cur.level;
+    for (let i = 0; i < 4; i++) {
+      const p = PICKUPS[Math.floor(Math.random() * PICKUPS.length)];
+      const d = DROPOFFS[Math.floor(Math.random() * DROPOFFS.length)];
+      const dist = Math.max(60, Math.round(Math.hypot(p.x - d.x, p.z - d.z)));
+      const pay = Math.round((dist * 10 + 750 + lvl * 80 + (state.rain ? 350 : 0)) / 50) * 50;
+      const xpGain = Math.round(35 + dist * 0.25);
+      const timeLimit = Math.max(38, Math.round(dist / 5.2 + 26));
+      availableOrders.push({ p, d, dist, pay, xpGain, timeLimit });
+    }
+  }
+
+  function acceptOrder(ord) {
+    ensureAudio(); sfxDing(); haptic('medium');
+    activeOrder = Object.assign({}, ord, { stage: 'pickup', timeLeft: ord.timeLimit });
+    beacon.position.set(ord.p.x, 0, ord.p.z);
+    bBeam.material.color.setHex(0xf97316); bRing.material.color.setHex(0xf97316);
+    beacon.visible = true;
+    clientNpc.visible = false;
+    document.getElementById('hudOrderWrap').classList.add('show');
+    document.getElementById('phoneOverlay').classList.add('hidden');
+    document.getElementById('mainMenuOverlay').classList.add('hidden');
+    mode = 'play';
+    showToast(`Заказ принят! Едь к оранжевому маяку: ${ord.p.name}`);
+    const pickupMsgs = [
+      `Бауырым, заказ қазір пісіп жатыр! ${ord.p.name} жаққа тездетіп келші.`,
+      `Салем! Заказ уже на выдаче в ${ord.p.name}, забирай пока горячий!`
+    ];
+    showClientChat('👨‍🍳 ' + ord.p.name, pickupMsgs[Math.floor(Math.random() * pickupMsgs.length)]);
+  }
+
+  function toggleMount() {
+    ensureAudio();
+    if (onBike) {
+      onBike = false;
+      bikePos.x = player.x; bikePos.z = player.z; bikePos.angle = player.angle;
+      player.x += Math.cos(player.angle) * 1.8;
+      player.z -= Math.sin(player.angle) * 1.8;
+      player.speed = 0;
+      riderOnBike.visible = false;
+      footMesh.visible = true;
+      document.getElementById('vMode').textContent = '🚶 Пешком';
+      document.getElementById('mountBtn').innerHTML = '<span>🚲</span><small style="font-size:9px">Сесть</small>';
+      showToast('Ты спешился! Можешь ходить пешком');
+    } else {
+      if (Math.hypot(player.x - bikePos.x, player.z - bikePos.z) > 6.5) {
+        showToast('Подойди ближе к своему транспорту!');
+        return;
+      }
+      onBike = true;
+      player.x = bikePos.x; player.z = bikePos.z; player.angle = bikePos.angle;
+      riderOnBike.visible = true;
+      footMesh.visible = false;
+      document.getElementById('vMode').textContent = `${getVehicle().icon} На транспорте`;
+      document.getElementById('mountBtn').innerHTML = '<span>🚶</span><small style="font-size:9px">Спеш.</small>';
+      showToast(`Сел на ${getVehicle().name}`);
+    }
+    haptic('light');
+  }
+
+  function handleAction() {
+    if (!activeOrder) return;
+    const tgt = activeOrder.stage === 'pickup' ? activeOrder.p : activeOrder.d;
+    if (Math.hypot(player.x - tgt.x, player.z - tgt.z) > 9.5) return;
+    ensureAudio();
+    if (activeOrder.stage === 'pickup') {
+      activeOrder.stage = 'deliver';
+      sfxDing(); haptic('medium');
+      beacon.position.set(activeOrder.d.x, 0, activeOrder.d.z);
+      bBeam.material.color.setHex(0x22c55e); bRing.material.color.setHex(0x22c55e);
+      clientNpc.position.set(activeOrder.d.x + 2.5, 0, activeOrder.d.z + 2.5);
+      clientNpc.visible = true;
+      showToast(`Заказ в сумке! Вези клиенту: ${activeOrder.d.name}`);
+      const cMsg = activeOrder.d.barrier
+        ? 'Бауырым, шлагбаум жабық! Мопедті қойып, жаяу кіріп кетші (кнопка 🚶), +300 ₸ шәйпұл беремін!'
+        : 'Брат, донер ещё горячий? Жду возле входа, не опоздай!';
+      showClientChat('💬 Клиент • ' + activeOrder.d.name, cMsg);
+    } else {
+      if (activeOrder.d.barrier && onBike) {
+        sfxHit(); haptic('medium');
+        showToast('🚧 Шлагбаум ЖК закрыт! Нажми 🚶 Спеш. и передай заказ пешком!');
+        return;
+      }
+      sfxWin(); haptic('heavy');
+      const bonus = activeOrder.timeLeft > 10 ? 300 : 0;
+      const total = activeOrder.pay + bonus;
+      const prevLvl = getLevelInfo(state.xp).cur.level;
+      state.wallet += total;
+      state.xp += activeOrder.xpGain;
+      state.deliveries += 1;
+      state.dailyCount = (state.dailyCount || 0) + 1;
+      if (state.timeOfDay === 'night') state.nightDone = true;
+      if (state.rain) state.rainDone = true;
+      if (activeOrder.d.isMedeu || activeOrder.d.name.includes('Достык')) state.medeuDone = true;
+      state.energy = Math.max(10, state.energy - 8);
+      state.hunger = Math.max(10, state.hunger - 6);
+      addTx(`Доставка: ${activeOrder.p.name}`, total);
+      const newLvl = getLevelInfo(state.xp).cur;
+      if (newLvl.level > prevLvl) {
+        state.wallet += newLvl.reward;
+        addTx(`Новый уровень ${newLvl.level}: ${newLvl.title}`, newLvl.reward);
+        showToast(`🎉 УРОВЕНЬ ${newLvl.level} (${newLvl.title})! +${newLvl.reward} ₸`);
+      } else {
+        showToast(`✅ Доставлено! +${total} ₸ и +${activeOrder.xpGain} XP`);
+      }
+      persist(); syncCourierToCloud();
+      activeOrder = null;
+      beacon.visible = false;
+      clientNpc.visible = false;
+      document.getElementById('hudOrderWrap').classList.remove('show');
+      document.getElementById('actionPrompt').classList.remove('show');
+      generateOrders();
+      updateHudStats();
+    }
+  }
+
+  // ==================== SMARTPHONE UI RENDERING ====================
+  function updateHudStats() {
+    const info = getLevelInfo(state.xp);
+    const fmt = (n) => n.toLocaleString('ru-RU') + ' ₸';
+    document.getElementById('hudWallet').textContent = fmt(state.wallet);
+    document.getElementById('hudLevel').textContent = `УР. ${info.cur.level}`;
+    document.getElementById('hudRating').textContent = `${(state.ratingSum / state.ratingCount).toFixed(1)} ★`;
+    document.getElementById('vEnergy').textContent = `⚡${Math.round(state.energy)}%`;
+    document.getElementById('vHunger').textContent = `🍔${Math.round(state.hunger)}%`;
+    document.getElementById('menuMoney').textContent = fmt(state.wallet);
+    document.getElementById('menuLvl').textContent = `Ур. ${info.cur.level}/30`;
+    document.getElementById('menuRank').textContent = info.cur.title;
+    document.getElementById('menuRating').textContent = `${(state.ratingSum / state.ratingCount).toFixed(1)} ★`;
+  }
+
+  function openPhone(tab) {
+    currentPhoneTab = tab || currentPhoneTab;
+    mode = 'menu';
+    document.getElementById('mainMenuOverlay').classList.add('hidden');
+    document.getElementById('settingsOverlay').classList.add('hidden');
+    document.getElementById('phoneOverlay').classList.remove('hidden');
+    document.querySelectorAll('.ptab').forEach(b => b.classList.toggle('active', b.dataset.tab === currentPhoneTab));
+    renderPhoneBody();
+  }
+
+  function renderPhoneBody() {
+    const body = document.getElementById('phoneBody');
+    const info = getLevelInfo(state.xp);
+    body.innerHTML = '';
+
+    if (currentPhoneTab === 'orders') {
+      if (!availableOrders.length) generateOrders();
+      const wrap = document.createElement('div'); wrap.className = 'list-col';
+      availableOrders.forEach(ord => {
+        const b = document.createElement('button'); b.className = 'item-row';
+        b.innerHTML = `<div class="ir-top"><span>${ord.p.item}</span><span style="color:#a3e635">+${ord.pay} ₸</span></div>
+          <div class="ir-meta"><span>${ord.p.name} ➔ <b>${ord.d.name}</b></span></div>
+          <div class="ir-meta" style="margin-top:5px"><span class="chip">${ord.p.cat}</span><span class="chip sky">${ord.dist} м</span><span class="chip amb">+${ord.xpGain} XP</span></div>`;
+        b.addEventListener('click', () => acceptOrder(ord));
+        wrap.appendChild(b);
+      });
+      body.appendChild(wrap);
+    } else if (currentPhoneTab === 'garage') {
+      const wrap = document.createElement('div'); wrap.className = 'list-col';
+      VEHICLES.forEach(v => {
+        const owned = state.ownedVehicles.includes(v.id);
+        const cur = state.vehicleId === v.id;
+        const b = document.createElement('button'); b.className = 'item-row';
+        b.style.borderColor = cur ? '#a3e635' : '';
+        b.innerHTML = `<div class="ir-top"><span>${v.icon} ${v.name}</span><span style="color:${cur ? '#a3e635' : (owned ? '#38bdf8' : '#facc15')}">${cur ? 'Активен' : (owned ? 'Выбрать' : v.price.toLocaleString('ru-RU') + ' ₸')}</span></div>
+          <div class="ir-meta"><span>Макс: ${Math.round(v.maxSp * 1.6)} км/ч</span><span>•</span><span>Мин. уровень: ${v.minLvl}</span></div>`;
+        b.addEventListener('click', () => {
+          ensureAudio();
+          if (owned) { state.vehicleId = v.id; persist(); buildVehicleAndCharacter(); sfxDing(); renderPhoneBody(); showToast(`Выбран ${v.name}`); }
+          else if (info.cur.level < v.minLvl) showToast(`Откроется на уровне ${v.minLvl}!`);
+          else if (state.wallet >= v.price) {
+            state.wallet -= v.price; state.ownedVehicles.push(v.id); state.vehicleId = v.id;
+            addTx(`Покупка: ${v.name}`, -v.price); persist(); buildVehicleAndCharacter(); sfxWin(); updateHudStats(); renderPhoneBody();
+            showToast(`Куплен ${v.name}!`);
+          } else showToast(`Не хватает ${(v.price - state.wallet).toLocaleString('ru-RU')} ₸`);
+        });
+        wrap.appendChild(b);
+      });
+      const tuneRow = document.createElement('div');
+      tuneRow.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 8px';
+      PAINT_COLORS.forEach(pc => {
+        const sw = document.createElement('button');
+        sw.style.cssText = `flex:1;padding:8px 4px;border-radius:10px;border:2px solid ${state.paintHex === pc.hex ? '#a3e635' : 'rgba(255,255,255,0.2)'};background:${pc.css};color:${pc.hex === 0xf8fafc ? '#0f172a' : '#fff'};font-size:10px;font-weight:900;cursor:pointer`;
+        sw.textContent = pc.name;
+        sw.addEventListener('click', () => { state.paintHex = pc.hex; persist(); buildVehicleAndCharacter(); renderPhoneBody(); sfxDing(); });
+        tuneRow.appendChild(sw);
+      });
+      body.appendChild(tuneRow);
+      const engCost = (state.engineLvl || 1) * 8000;
+      const upBtn = document.createElement('button'); upBtn.className = 'primary-btn'; upBtn.style.marginBottom = '8px';
+      upBtn.textContent = `⚡ Тюнинг двигателя (Ур.${state.engineLvl || 1}/5) • ${engCost.toLocaleString('ru-RU')} ₸`;
+      upBtn.addEventListener('click', () => {
+        if ((state.engineLvl || 1) >= 5) { showToast('Двигатель на максимуме!'); return; }
+        if (state.wallet >= engCost) { state.wallet -= engCost; state.engineLvl = (state.engineLvl || 1) + 1; addTx('Тюнинг двигателя', -engCost); persist(); updateHudStats(); renderPhoneBody(); sfxWin(); }
+        else showToast('Не хватает средств');
+      });
+      body.appendChild(upBtn);
+      body.appendChild(wrap);
+    } else if (currentPhoneTab === 'business') {
+      const c = state.company || { active: false, name: 'ALMATY EXPRESS 02', officeLvl: 0, couriers: 0, vans: 0, vault: 0 };
+      state.company = c;
+      if (!c.active) {
+        body.innerHTML = `<h2>🏢 Собственная служба доставки</h2><p class="sub">Открой свою компанию в Алматы, нанимай курьеров и получай пассивный доход в тенге! Стоимость регистрации: <b>150 000 ₸</b> (или с 5 уровня).</p>`;
+        const openBtn = document.createElement('button'); openBtn.className = 'primary-btn'; openBtn.textContent = 'Открыть компанию (150 000 ₸)';
+        openBtn.addEventListener('click', () => {
+          if (state.wallet >= 150000) {
+            state.wallet -= 150000; c.active = true; c.officeLvl = 1; c.couriers = 1;
+            addTx('Открытие компании доставки', -150000); persist(); updateHudStats(); renderPhoneBody(); sfxWin(); showToast('🎉 Компания открыта! Первый курьер уже работает!');
+          } else showToast(`Нужно ещё ${(150000 - state.wallet).toLocaleString('ru-RU')} ₸`);
+        });
+        body.appendChild(openBtn);
+      } else {
+        const incMin = Math.round((c.couriers * 28 + c.vans * 65) * (1 + c.officeLvl * 0.25) * 60);
+        body.innerHTML = `<h2>🏢 ${c.name}</h2>
+          <div class="stat-grid"><div class="stat-cell"><div class="stat-v" style="color:#a3e635">${Math.floor(c.vault)} ₸</div><div class="stat-l">Касса</div></div>
+          <div class="stat-cell"><div class="stat-v" style="color:#38bdf8">${c.couriers} / 10</div><div class="stat-l">Курьеры</div></div>
+          <div class="stat-cell"><div class="stat-v" style="color:#facc15">+${incMin}</div><div class="stat-l">₸ / мин</div></div></div>`;
+        const colBtn = document.createElement('button'); colBtn.className = 'primary-btn'; colBtn.style.marginBottom = '8px';
+        colBtn.textContent = `Забрать выручку (${Math.floor(c.vault)} ₸)`;
+        colBtn.addEventListener('click', () => {
+          const amt = Math.floor(c.vault);
+          if (amt < 10) { showToast('Пока касса пуста, подожди немного'); return; }
+          state.wallet += amt; c.vault -= amt; addTx('Выручка компании', amt); persist(); updateHudStats(); renderPhoneBody(); sfxWin();
+        });
+        body.appendChild(colBtn);
+        const list = document.createElement('div'); list.className = 'list-col';
+        [
+          { t: `👤 Нанять курьера (${c.couriers}/10)`, p: 45000 + c.couriers * 15000, ok: c.couriers < 10, fn: () => { c.couriers++; } },
+          { t: `🚐 Купить фургон в автопарк (${c.vans}/5)`, p: 110000 + c.vans * 40000, ok: c.vans < 5, fn: () => { c.vans++; } },
+          { t: `🏬 Расширить офис и склад (Ур.${c.officeLvl}/5)`, p: 90000 * c.officeLvl, ok: c.officeLvl < 5, fn: () => { c.officeLvl++; } }
+        ].forEach(it => {
+          const b = document.createElement('button'); b.className = 'item-row';
+          b.innerHTML = `<div class="ir-top"><span>${it.t}</span><span style="color:#facc15">${it.ok ? it.p.toLocaleString('ru-RU') + ' ₸' : 'MAX'}</span></div>`;
+          b.addEventListener('click', () => {
+            if (!it.ok) return;
+            if (state.wallet >= it.p) { state.wallet -= it.p; it.fn(); addTx(it.t, -it.p); persist(); updateHudStats(); renderPhoneBody(); sfxDing(); }
+            else showToast('Не хватает средств в кошельке');
+          });
+          list.appendChild(b);
+        });
+        body.appendChild(list);
+      }
+    } else if (currentPhoneTab === 'story') {
+      const list = document.createElement('div'); list.className = 'list-col';
+      STORY_CHAPTERS.forEach(ch => {
+        const done = ch.check(state);
+        const claimed = (state.claimedStory || []).includes(ch.id);
+        const b = document.createElement('button'); b.className = 'item-row';
+        b.style.borderColor = claimed ? '#22c55e' : (done ? '#a3e635' : '');
+        b.innerHTML = `<div class="ir-top"><span>${ch.title}</span><span style="color:${claimed ? '#94a3b8' : (done ? '#a3e635' : '#facc15')}">${claimed ? '✅ Готово' : (done ? '🎁 Забрать!' : '+' + ch.reward + ' ₸')}</span></div>
+          <div class="ir-meta">${ch.desc} (+${ch.xp} XP)</div>`;
+        b.addEventListener('click', () => {
+          if (claimed || !done) return;
+          state.claimedStory.push(ch.id); state.wallet += ch.reward; state.xp += ch.xp;
+          addTx(ch.title, ch.reward); persist(); updateHudStats(); renderPhoneBody(); sfxWin(); showToast(`Награда получена: +${ch.reward} ₸!`);
+        });
+        list.appendChild(b);
+      });
+      body.appendChild(list);
+    } else if (currentPhoneTab === 'quests') {
+      const list = document.createElement('div'); list.className = 'list-col';
+      // Daily quest
+      const dqDone = (state.dailyCount || 0) >= 3;
+      const dq = document.createElement('button'); dq.className = 'item-row';
+      dq.style.borderColor = dqDone && !state.dailyClaimed ? '#a3e635' : '';
+      dq.innerHTML = `<div class="ir-top"><span>📅 Ежедневка: 3 доставки (${Math.min(3, state.dailyCount || 0)}/3)</span><span style="color:#a3e635">${state.dailyClaimed ? '✅' : (dqDone ? 'Забрать +4 000 ₸' : '+4 000 ₸')}</span></div>`;
+      dq.addEventListener('click', () => {
+        if (!dqDone || state.dailyClaimed) return;
+        state.dailyClaimed = true; state.wallet += 4000; state.xp += 120;
+        addTx('Ежедневное задание', 4000); persist(); updateHudStats(); renderPhoneBody(); sfxWin();
+      });
+      list.appendChild(dq);
+
+      // Achievements
+      ACHIEVEMENTS.forEach(a => {
+        const ok = a.check(state);
+        const cl = (state.claimedAch || []).includes(a.id);
+        const b = document.createElement('button'); b.className = 'item-row';
+        b.innerHTML = `<div class="ir-top"><span>🏆 ${a.name}</span><span style="color:${cl ? '#94a3b8' : (ok ? '#a3e635' : '#64748b')}">${cl ? 'Получено' : (ok ? 'Забрать +' + a.reward + ' ₸' : a.reward + ' ₸')}</span></div>`;
+        b.addEventListener('click', () => {
+          if (!ok || cl) return;
+          state.claimedAch.push(a.id); state.wallet += a.reward;
+          addTx(`Достижение: ${a.name}`, a.reward); persist(); updateHudStats(); renderPhoneBody(); sfxWin();
+        });
+        list.appendChild(b);
+      });
+      body.appendChild(list);
+
+    } else if (currentPhoneTab === 'bank') {
+      body.innerHTML = `<div class="stat-grid" style="grid-template-columns:1fr 1fr"><div class="stat-cell"><div class="stat-v" style="color:#a3e635">${state.wallet.toLocaleString('ru-RU')} ₸</div><div class="stat-l">Наличные</div></div><div class="stat-cell"><div class="stat-v" style="color:#38bdf8">${state.bank.toLocaleString('ru-RU')} ₸</div><div class="stat-l">Банк счёт</div></div></div>`;
+      const depBtn = document.createElement('button'); depBtn.className = 'primary-btn'; depBtn.style.marginBottom = '10px';
+      depBtn.textContent = 'Перевести 2 000 ₸ в банк';
+      depBtn.addEventListener('click', () => {
+        if (state.wallet >= 2000) { state.wallet -= 2000; state.bank += 2000; addTx('Перевод в банк', -2000); persist(); updateHudStats(); renderPhoneBody(); sfxDing(); }
+        else showToast('Нужно минимум 2 000 ₸ в кошельке');
+      });
+      body.appendChild(depBtn);
+      const hList = document.createElement('div'); hList.className = 'list-col';
+      state.history.slice(0, 6).forEach(h => {
+        const d = document.createElement('div'); d.className = 'item-row'; d.style.cursor = 'default';
+        d.innerHTML = `<div class="ir-top"><span>${h.txt}</span><span style="color:${h.amt >= 0 ? '#a3e635' : '#f87171'}">${h.amt >= 0 ? '+' : ''}${h.amt.toLocaleString('ru-RU')} ₸</span></div>`;
+        hList.appendChild(d);
+      });
+      body.appendChild(hList);
+    } else if (currentPhoneTab === 'profile') {
+      const nextXp = info.next ? info.next.xpReq : info.cur.xpReq;
+      const pct = info.next ? Math.min(100, Math.round(((state.xp - info.cur.xpReq) / Math.max(1, nextXp - info.cur.xpReq)) * 100)) : 100;
+      body.innerHTML = `<h2>Уровень ${info.cur.level}: ${info.cur.title}</h2>
+        <div class="sub" style="margin-bottom:4px">Опыт: ${state.xp} / ${nextXp} XP • Доставок: ${state.deliveries}</div>
+        <div class="xp-bar"><div class="xp-fill" style="width:${pct}%"></div></div>`;
+      const list = document.createElement('div'); list.className = 'list-col';
+      LEVELS.slice(Math.max(0, info.cur.level - 1), info.cur.level + 5).forEach(l => {
+        const row = document.createElement('div'); row.className = 'item-row'; row.style.cursor = 'default';
+        row.style.borderColor = l.level === info.cur.level ? '#a3e635' : '';
+        row.innerHTML = `<div class="ir-top"><span>Ур.${l.level} • ${l.title}</span><span style="color:#a3e635">${l.reward ? '+' + l.reward + ' ₸' : 'Старт'}</span></div>
+          <div class="ir-meta">Требуется ${l.xpReq} XP</div>`;
+        list.appendChild(row);
+      });
+      body.appendChild(list);
+
+    } else if (currentPhoneTab === 'chat') {
+      body.innerHTML = `<h2>💬 Чат и знакомства Алматы</h2><p class="sub" style="margin-bottom:8px">Общайся с реальными игроками онлайн! Нажми на ник, чтобы ответить человеку.</p><div class="chat-feed" id="courierChatFeed"><div class="chat-msg">Загружаю сообщения...</div></div><div class="chat-input-row"><input id="courierChatInp" class="chat-inp" maxlength="160" placeholder="Напиши в общий чат..."><button id="courierChatSend" class="chat-send">➤</button></div>`;
+      const feed = document.getElementById('courierChatFeed');
+      const loadChat = async () => {
+        if (currentPhoneTab !== 'chat') return;
+        try {
+          const r = await fetch(`${SB_URL}/rest/v1/courier_chat?select=nick,district,message&order=created_at.desc&limit=35`, { headers: sbHeaders() });
+          if (r.ok) {
+            const rows = (await r.json()).reverse();
+            feed.innerHTML = rows.length ? '' : '<div class="chat-msg">Чат пока пуст. Напиши привет и свой район!</div>';
+            rows.forEach(m => {
+              const d = document.createElement('div'); d.className = 'chat-msg'; d.style.cursor = 'pointer';
+              d.innerHTML = `<b>@${m.nick}</b> <span style="color:#64748b;font-size:10px">(${m.district || 'Алматы'})</span>: ${m.message.replace(/</g, '&lt;')}`;
+              d.addEventListener('click', () => {
+                const inp = document.getElementById('courierChatInp');
+                if (inp) { inp.value = `@${m.nick}, `; inp.focus(); }
+              });
+              feed.appendChild(d);
+            });
+            feed.scrollTop = feed.scrollHeight;
+          } else {
+            feed.innerHTML = '<div class="chat-msg">Чат заработает сразу после запуска SQL в Supabase.</div>';
+          }
+        } catch (e) {
+          feed.innerHTML = '<div class="chat-msg">Живой чат заработает после публикации на GitHub Pages и в Telegram.</div>';
+        }
+      };
+      loadChat();
+      if (window._chatPoll) clearInterval(window._chatPoll);
+      window._chatPoll = setInterval(() => {
+        if (currentPhoneTab === 'chat' && !document.getElementById('phoneOverlay').classList.contains('hidden')) loadChat();
+      }, 5000);
+      const sendFn = async () => {
+        const inp = document.getElementById('courierChatInp');
+        const txt = (inp.value || '').trim();
+        if (!txt) return;
+        inp.value = '';
+        const tgUser = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? tg.initDataUnsafe.user : null;
+        const nick = state.nick || (tgUser && (tgUser.username || tgUser.first_name)) || 'Курьер_02';
+        try {
+          await fetch(`${SB_URL}/rest/v1/courier_chat`, {
+            method: 'POST',
+            headers: sbHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ nick, district: state.district || 'Медеуский', message: txt })
+          });
+          sfxDing(); loadChat();
+        } catch (e) { showToast('Отправка заработает на GitHub Pages / Telegram'); }
+      };
+      document.getElementById('courierChatSend').addEventListener('click', sendFn);
+      document.getElementById('courierChatInp').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendFn(); });
+    } else if (currentPhoneTab === 'top') {
+      body.innerHTML = `<h2>🏆 Топ курьеров Алматы</h2><div class="list-col" id="courierLbList"><div class="item-row">Загружаю рейтинг...</div></div>`;
+      const lbEl = document.getElementById('courierLbList');
+      (async () => {
+        await syncCourierToCloud();
+        try {
+          const r = await fetch(`${SB_URL}/rest/v1/courier_players?select=nick,district,level,deliveries,wallet_kzt&order=xp.desc&limit=20`, { headers: sbHeaders() });
+          if (r.ok) {
+            const rows = await r.json();
+            lbEl.innerHTML = rows.length ? '' : '<div class="item-row">Пока никого нет в рейтинге!</div>';
+            rows.forEach((p, idx) => {
+              const row = document.createElement('div'); row.className = 'item-row'; row.style.cursor = 'default';
+              row.innerHTML = `<div class="ir-top"><span>#${idx + 1} @${p.nick} <small style="color:#94a3b8">(${p.district})</small></span><span style="color:#a3e635">Ур.${p.level} • ${p.deliveries} зак.</span></div>`;
+              lbEl.appendChild(row);
+            });
+          } else {
+            lbEl.innerHTML = '<div class="item-row">Создай таблицу courier_players в Supabase, чтобы открыть общий топ.</div>';
+          }
+        } catch (e) {
+          lbEl.innerHTML = `<div class="item-row"><div class="ir-top"><span>#1 @${state.nick || 'Ты'}</span><span style="color:#a3e635">Ур.${getLevelInfo(state.xp).cur.level} • ${state.deliveries} зак.</span></div></div>`;
+        }
+      })();
+
+    } else if (currentPhoneTab === 'life') {
+      const wrap = document.createElement('div'); wrap.className = 'list-col';
+      const eatBtn = document.createElement('button'); eatBtn.className = 'item-row';
+      eatBtn.innerHTML = `<div class="ir-top"><span>🌯 Поесть донер и чай в кафе</span><span style="color:#facc15">1 200 ₸</span></div><div class="ir-meta">Восстанавливает +40% голода и +35% энергии</div>`;
+      eatBtn.addEventListener('click', () => {
+        if (state.wallet >= 1200) { state.wallet -= 1200; state.hunger = Math.min(100, state.hunger + 40); state.energy = Math.min(100, state.energy + 35); addTx('Обед в кафе', -1200); persist(); updateHudStats(); sfxDing(); showToast('Вкусно! Силы восстановлены'); }
+        else showToast('Не хватает 1 200 ₸');
+      });
+      wrap.appendChild(eatBtn);
+      PROPERTIES.forEach(pr => {
+        const owned = state.ownedProperties.includes(pr.id);
+        const b = document.createElement('button'); b.className = 'item-row';
+        b.innerHTML = `<div class="ir-top"><span>🏠 ${pr.name}</span><span style="color:${owned ? '#a3e635' : '#facc15'}">${owned ? 'Твоё жильё' : pr.price.toLocaleString('ru-RU') + ' ₸'}</span></div>`;
+        b.addEventListener('click', () => {
+          if (owned) { state.energy = 100; persist(); updateHudStats(); sfxDing(); showToast('Отдохнул дома! Энергия 100%'); }
+          else if (state.wallet >= pr.price) { state.wallet -= pr.price; state.ownedProperties.push(pr.id); state.propertyId = pr.id; addTx(`Жильё: ${pr.name}`, -pr.price); persist(); updateHudStats(); renderPhoneBody(); sfxWin(); }
+          else showToast('Пока не хватает денег на это жильё');
+        });
+        wrap.appendChild(b);
+      });
+      body.appendChild(wrap);
+    }
+  }
+
+  // ==================== UPDATE & CAMERA LOOP ====================
+  function currentStreetName(x, z) {
+    if (Math.abs(x) < 28 && Math.abs(z) < 28) return 'Парк 28 панфиловцев';
+    let bi = 0, md = 999;
+    ROAD_COORDS.forEach((rc, i) => { const d = Math.abs(z - rc); if (d < md) { md = d; bi = i; } });
+    return EW_STREETS[bi];
+  }
+
+  let lastT = performance.now();
+  function update(dt) {
+    // Update 3D Traffic Lights
+    for (const tl of trafficLights) {
+      tl.phase = (tl.phase + dt) % 12;
+      tl.ewRed = tl.phase < 6;
+      tl.rBulb.material.color.setHex(tl.ewRed ? 0xef4444 : 0x3f1d1d);
+      tl.gBulb.material.color.setHex(tl.ewRed ? 0x143321 : 0x22c55e);
+    }
+
+    // Smart AI Traffic (stops at red lights & brakes + honks for courier!)
+    for (const c of aiCars) {
+      let stopped = false;
+      // Check red light ahead
+      for (const tl of trafficLights) {
+        if (c.horiz && tl.ewRed && Math.abs(c.z - tl.z) < 6 && Math.abs(c.x - (tl.x - c.dir * 11)) < 3.5) { stopped = true; break; }
+        if (!c.horiz && !tl.ewRed && Math.abs(c.x - tl.x) < 6 && Math.abs(c.z - (tl.z - c.dir * 11)) < 3.5) { stopped = true; break; }
+      }
+      // Brake & honk if player is right in front of car!
+      const dPl = Math.hypot(c.x - player.x, c.z - player.z);
+      if (dPl < 7.2) {
+        stopped = true;
+        if (!c.honked) {
+          c.honked = true;
+          showNpcShout(DRIVER_SHOUTS[Math.floor(Math.random() * DRIVER_SHOUTS.length)], true);
+          setTimeout(() => { c.honked = false; }, 3000);
+        }
+      }
+      if (!stopped) {
+        if (c.horiz) { c.x += c.dir * c.sp * dt; if (c.x > WORLD_HALF) c.x = -WORLD_HALF; if (c.x < -WORLD_HALF) c.x = WORLD_HALF; }
+        else { c.z += c.dir * c.sp * dt; if (c.z > WORLD_HALF) c.z = -WORLD_HALF; if (c.z < -WORLD_HALF) c.z = WORLD_HALF; }
+      }
+      c.mesh.position.set(c.x, 0, c.z);
+    }
+    for (const p of peds) {
+      const dxP = p.x - player.x;
+      const dzP = p.z - player.z;
+      const distP = Math.hypot(dxP, dzP);
+      // Pedestrians panic, turn away, and RUN when a vehicle zooms close!
+      if (onBike && Math.abs(player.speed) > 4 && distP < 8.5) {
+        const nxP = dxP / Math.max(0.1, distP);
+        const nzP = dzP / Math.max(0.1, distP);
+        p.x += nxP * 6.8 * dt;
+        p.z += nzP * 6.8 * dt;
+        p.mesh.rotation.y = Math.atan2(nxP, nzP);
+        p.mesh.position.y = Math.abs(Math.sin(performance.now() * 0.02)) * 0.25;
+        if (!p.shouted) {
+          p.shouted = true;
+          showNpcShout(PED_SHOUTS[Math.floor(Math.random() * PED_SHOUTS.length)], false);
+          setTimeout(() => { p.shouted = false; }, 3500);
+        }
+      } else {
+        p.mesh.position.y = 0;
+        if (p.horiz) { p.x += p.dir * p.sp * dt; if (p.x > 130 || p.x < -130) p.dir *= -1; p.mesh.rotation.y = p.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
+        else { p.z += p.dir * p.sp * dt; if (p.z > 130 || p.z < -130) p.dir *= -1; p.mesh.rotation.y = p.dir > 0 ? 0 : Math.PI; }
+      }
+      p.mesh.position.x = p.x; p.mesh.position.z = p.z;
+    }
+    if (beacon.visible) bRing.scale.setScalar(1 + Math.sin(performance.now() * 0.006) * 0.14);
+
+    if (state.company && state.company.active && state.company.couriers > 0) {
+      const incPerSec = (state.company.couriers * 28 + state.company.vans * 65) * (1 + state.company.officeLvl * 0.25);
+      state.company.vault = (state.company.vault || 0) + incPerSec * dt;
+    }
+    if (rainGroup.visible) {
+      rainGroup.position.set(player.x, 0, player.z);
+      for (const rd of rainDrops) { rd.position.y -= 28 * dt; if (rd.position.y < 0) rd.position.y = 18; }
+    }
+
+    if (mode !== 'play') {
+      const t = performance.now() * 0.00022;
+      camera.position.set(player.x + Math.sin(t) * 18, 11, player.z + Math.cos(t) * 18);
+      camera.lookAt(player.x, 2, player.z);
+      drawMinimap();
+      return;
+    }
+
+    const v = getVehicle();
+    let steer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+    let throt = (keys.up || keys.gas ? 1 : 0) - (keys.down || keys.brake ? 1 : 0);
+    if (joy.active) { steer = -joy.x; if (!keys.gas && !keys.brake) throt = -joy.y; }
+
+    const maxSp = onBike ? (v.maxSp * (1 + ((state.engineLvl || 1) - 1) * 0.08)) : 8.5;
+    const acc = onBike ? v.accel : 22;
+    const grip = state.rain ? 0.72 : 1.0;
+
+    if (throt > 0.08) player.speed = Math.min(maxSp, player.speed + acc * throt * dt);
+    else if (throt < -0.08) player.speed = Math.max(-6, player.speed - 44 * grip * Math.abs(throt) * dt);
+    else { player.speed *= Math.max(0, 1 - dt * 3.4); if (Math.abs(player.speed) < 0.15) player.speed = 0; }
+
+    if (Math.abs(player.speed) > 0.3 || !onBike) {
+      const turnRate = onBike ? v.turn : 3.6;
+      player.angle += steer * turnRate * dt * (player.speed >= -0.1 ? 1 : -1);
+    }
+
+    // Dynamic bike lean (roll) in turns just like reference screenshots!
+    const targetRoll = onBike ? (-steer * Math.min(1, Math.abs(player.speed) / 14) * 0.28) : 0;
+    player.roll += (targetRoll - player.roll) * Math.min(1, dt * 10);
+
+    const nx = Math.max(-WORLD_HALF + 4, Math.min(WORLD_HALF - 4, player.x - Math.sin(player.angle) * player.speed * dt));
+    const nz = Math.max(-WORLD_HALF + 4, Math.min(WORLD_HALF - 4, player.z - Math.cos(player.angle) * player.speed * dt));
+    let hitWall = false;
+    for (const c of colliders) { if (nx > c.minX && nx < c.maxX && nz > c.minZ && nz < c.maxZ) { hitWall = true; break; } }
+    // Check solid collisions with AI Cars (no more passing through cars!)
+    let hitCar = false;
+    for (const c of aiCars) {
+      const carR = onBike ? 2.6 : 2.1;
+      if (Math.hypot(nx - c.x, nz - c.z) < carR) {
+        hitCar = true;
+        const pushAng = Math.atan2(player.x - c.x, player.z - c.z);
+        player.x = c.x + Math.sin(pushAng) * (carR + 0.35);
+        player.z = c.z + Math.cos(pushAng) * (carR + 0.35);
+        player.speed = -Math.sign(player.speed || 1) * 4.5;
+        sfxHit(); haptic('heavy');
+        showNpcShout(DRIVER_SHOUTS[Math.floor(Math.random() * DRIVER_SHOUTS.length)], true);
+        break;
+      }
+    }
+    // Check solid collisions with Pedestrians (no more walking/riding through people!)
+    let hitPed = false;
+    for (const p of peds) {
+      const pedR = onBike ? 1.45 : 1.05;
+      if (Math.hypot(nx - p.x, nz - p.z) < pedR) {
+        hitPed = true;
+        const pushAng = Math.atan2(p.x - player.x, p.z - player.z);
+        p.x += Math.sin(pushAng) * 1.4;
+        p.z += Math.cos(pushAng) * 1.4;
+        player.speed *= 0.25;
+        sfxHit(); haptic('medium');
+        showNpcShout(PED_SHOUTS[Math.floor(Math.random() * PED_SHOUTS.length)], false);
+        break;
+      }
+    }
+    // Check solid collision with 3D ЖК Barrier when on vehicle
+    let hitBarrier = false;
+    if (onBike) {
+      for (const b of barriers) {
+        if (Math.hypot(nx - b.x, nz - b.z) < 3.0) {
+          hitBarrier = true;
+          player.speed = -2.5;
+          sfxHit();
+          showToast('🚧 Шлагбаум ЖК! Нажми 🚶 Спеш. и пройди пешком');
+          break;
+        }
+      }
+    }
+    if (!hitWall && !hitCar && !hitPed && !hitBarrier) { player.x = nx; player.z = nz; }
+    else if (hitWall) { player.speed *= -0.25; sfxHit(); }
+
+    // Red-light violation check at central intersections!
+    if (onBike && Math.abs(player.speed) > 12) {
+      for (const tl of trafficLights) {
+        if (Math.hypot(player.x - tl.x, player.z - tl.z) < 4.5 && !tl.fined) {
+          const movingEW = Math.abs(Math.sin(player.angle)) > 0.65;
+          if ((movingEW && tl.ewRed) || (!movingEW && !tl.ewRed)) {
+            tl.fined = true;
+            state.wallet = Math.max(0, state.wallet - 1000);
+            addTx('Штраф: проезд на красный', -1000);
+            persist(); updateHudStats();
+            showNpcShout(REDLIGHT_SHOUTS[Math.floor(Math.random() * REDLIGHT_SHOUTS.length)], true);
+            setTimeout(() => { tl.fined = false; }, 5000);
+          }
+        }
+      }
+    }
+
+    if (onBike) {
+      bikePos.x = player.x; bikePos.z = player.z; bikePos.angle = player.angle;
+      bikeMesh.position.set(player.x, 0, player.z);
+      bikeMesh.rotation.set(0, player.angle, player.roll);
+    } else {
+      footMesh.position.set(player.x, 0, player.z);
+      footMesh.rotation.y = player.angle;
+      const walkSwing = Math.abs(player.speed) > 0.4 ? Math.sin(performance.now() * 0.014) * 0.45 : 0;
+      if (footLegL) footLegL.rotation.x = walkSwing;
+      if (footLegR) footLegR.rotation.x = -walkSwing;
+    }
+
+    // Active Order Distance & Action Prompt
+    const promptBtn = document.getElementById('actionPrompt');
+    if (activeOrder) {
+      activeOrder.timeLeft = Math.max(0, activeOrder.timeLeft - dt);
+      const tgt = activeOrder.stage === 'pickup' ? activeOrder.p : activeOrder.d;
+      const d = Math.hypot(player.x - tgt.x, player.z - tgt.z);
+      document.getElementById('obTop').textContent = activeOrder.stage === 'pickup'
+        ? `🟠 Забрать: ${activeOrder.p.name} (${Math.round(d)} м)`
+        : `🟢 Доставить: ${activeOrder.d.name} (${Math.round(d)} м)`;
+      document.getElementById('obSub').textContent = `Оплата: ${activeOrder.pay} ₸ • Осталось: ${Math.ceil(activeOrder.timeLeft)}с`;
+
+      if (d < 9.5) {
+        promptBtn.textContent = activeOrder.stage === 'pickup' ? '📦 Забрать заказ (E)' : '🤝 Передать клиенту (E)';
+        promptBtn.classList.add('show');
+      } else {
+        promptBtn.classList.remove('show');
+      }
+    } else {
+      promptBtn.classList.remove('show');
+    }
+
+    // Close Over-The-Shoulder Third-Person Camera (matching reference screenshots!)
+    const cBack = camMode === 0 ? (onBike ? 6.2 : 5.2) : (camMode === 1 ? 11.5 : 22);
+    const cUp = camMode === 0 ? (onBike ? 3.2 : 2.8) : (camMode === 1 ? 6.5 : 24);
+    const tx = player.x + Math.sin(player.angle) * cBack;
+    const tz = player.z + Math.cos(player.angle) * cBack;
+    camera.position.x += (tx - camera.position.x) * Math.min(1, dt * 9);
+    camera.position.y += (cUp - camera.position.y) * Math.min(1, dt * 9);
+    camera.position.z += (tz - camera.position.z) * Math.min(1, dt * 9);
+    camera.lookAt(player.x - Math.sin(player.angle) * 8, 1.85, player.z - Math.cos(player.angle) * 8);
+
+    document.getElementById('speedNum').textContent = Math.round(Math.abs(player.speed) * 1.6);
+    document.getElementById('mmStreet').textContent = currentStreetName(player.x, player.z);
+    drawMinimap();
+  }
+
+  function drawMinimap() {
+    const S = 118;
+    mmCtx.clearRect(0, 0, S, S);
+    mmCtx.fillStyle = '#0c1017'; mmCtx.fillRect(0, 0, S, S);
+    const toM = (v) => ((v + WORLD_HALF) / (WORLD_HALF * 2)) * S;
+    mmCtx.strokeStyle = 'rgba(148,163,184,0.35)'; mmCtx.lineWidth = 4;
+    ROAD_COORDS.forEach(rc => {
+      const p = toM(rc);
+      mmCtx.beginPath(); mmCtx.moveTo(0, p); mmCtx.lineTo(S, p); mmCtx.stroke();
+      mmCtx.beginPath(); mmCtx.moveTo(p, 0); mmCtx.lineTo(p, S); mmCtx.stroke();
+    });
+    mmCtx.fillStyle = 'rgba(34,197,94,0.32)';
+    mmCtx.fillRect(toM(-28), toM(-28), toM(28) - toM(-28), toM(28) - toM(-28));
+
+    if (activeOrder) {
+      const t = activeOrder.stage === 'pickup' ? activeOrder.p : activeOrder.d;
+      mmCtx.fillStyle = activeOrder.stage === 'pickup' ? '#f97316' : '#a3e635';
+      mmCtx.beginPath(); mmCtx.arc(toM(t.x), toM(t.z), 5, 0, Math.PI * 2); mmCtx.fill();
+    }
+    const px = toM(player.x), pz = toM(player.z);
+    mmCtx.save(); mmCtx.translate(px, pz); mmCtx.rotate(-player.angle);
+    mmCtx.fillStyle = '#38bdf8';
+    mmCtx.beginPath(); mmCtx.moveTo(0, -6); mmCtx.lineTo(-4.5, 5); mmCtx.lineTo(4.5, 5); mmCtx.closePath(); mmCtx.fill();
+    mmCtx.restore();
+  }
+
+  // ==================== INPUT LISTENERS ====================
+  const joyWrap = document.getElementById('joyWrap');
+  const joyKnob = document.getElementById('joyKnob');
+  function setJoy(cx, cy) {
+    const r = joyWrap.getBoundingClientRect();
+    let dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
+    const maxR = 40, d = Math.hypot(dx, dy);
+    if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
+    joy.x = dx / maxR; joy.y = dy / maxR;
+    joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+  }
+  joyWrap.addEventListener('pointerdown', (e) => { e.preventDefault(); ensureAudio(); joy.active = true; setJoy(e.clientX, e.clientY); });
+  window.addEventListener('pointermove', (e) => { if (joy.active) setJoy(e.clientX, e.clientY); });
+  window.addEventListener('pointerup', () => { joy.active = false; joy.x = 0; joy.y = 0; joyKnob.style.transform = 'translate(0,0)'; });
+
+  function bindHold(id, k) {
+    const el = document.getElementById(id);
+    const d = (e) => { e.preventDefault(); ensureAudio(); keys[k] = true; el.classList.add('active'); };
+    const u = (e) => { e.preventDefault(); keys[k] = false; el.classList.remove('active'); };
+    el.addEventListener('pointerdown', d); el.addEventListener('pointerup', u);
+    el.addEventListener('pointerleave', u); el.addEventListener('pointercancel', u);
+  }
+  bindHold('gasBtn', 'gas'); bindHold('brakeBtn', 'brake');
+  document.getElementById('mountBtn').addEventListener('click', toggleMount);
+  document.getElementById('actionPrompt').addEventListener('click', handleAction);
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = true;
+    else if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = true;
+    else if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+    else if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+    else if (e.code === 'Space') { e.preventDefault(); keys.gas = true; }
+    else if (e.code === 'KeyE') handleAction();
+    else if (e.code === 'KeyF') toggleMount();
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = false;
+    else if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = false;
+    else if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+    else if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+    else if (e.code === 'Space') keys.gas = false;
+  });
+
+  // Menus & Settings
+  document.getElementById('playStartBtn').addEventListener('click', () => {
+    ensureAudio();
+    const n = (document.getElementById('regNick').value || '').trim();
+    if (n.length >= 2) state.nick = n;
+    else if (!state.nick) state.nick = 'Курьер_' + Math.floor(100 + Math.random() * 899);
+    state.district = document.getElementById('regDistrict').value || 'Медеуский';
+    persist(); syncCourierToCloud();
+    document.getElementById('mainMenuOverlay').classList.add('hidden');
+    mode = 'play';
+    showToast(`Смена открыта, @${state.nick}! Жми 📱 для заказа`);
+  });
+  document.getElementById('menuOrdersBtn').addEventListener('click', () => openPhone('orders'));
+  document.getElementById('menuGarageBtn').addEventListener('click', () => openPhone('garage'));
+  document.getElementById('menuProfileBtn').addEventListener('click', () => openPhone('profile'));
+  document.getElementById('menuSettingsBtn').addEventListener('click', () => { document.getElementById('mainMenuOverlay').classList.add('hidden'); document.getElementById('settingsOverlay').classList.remove('hidden'); });
+  document.getElementById('phoneBtn').addEventListener('click', () => openPhone('orders'));
+  document.getElementById('closePhoneBtn').addEventListener('click', () => { document.getElementById('phoneOverlay').classList.add('hidden'); mode = 'play'; });
+  document.getElementById('homeBtn').addEventListener('click', () => { mode = 'menu'; updateHudStats(); document.getElementById('mainMenuOverlay').classList.remove('hidden'); });
+  document.getElementById('settingsQuickBtn').addEventListener('click', () => { mode = 'menu'; document.getElementById('settingsOverlay').classList.remove('hidden'); });
+  document.getElementById('closeSettingsBtn').addEventListener('click', () => { document.getElementById('settingsOverlay').classList.add('hidden'); mode = 'play'; });
+  document.getElementById('camBtn').addEventListener('click', () => { camMode = (camMode + 1) % 3; showToast(['Камера: Из-за спины', 'Камера: Средняя', 'Камера: Сверху'][camMode]); });
+
+  document.querySelectorAll('.ptab').forEach(btn => btn.addEventListener('click', () => {
+    currentPhoneTab = btn.dataset.tab;
+    document.querySelectorAll('.ptab').forEach(b => b.classList.toggle('active', b === btn));
+    renderPhoneBody();
+  }));
+  document.querySelectorAll('[data-gfx]').forEach(btn => btn.addEventListener('click', () => {
+    state.gfx = btn.dataset.gfx; persist(); applyGraphicsAndAtmosphere(); showToast(`Графика: ${btn.textContent}`);
+  }));
+  document.querySelectorAll('[data-time]').forEach(btn => btn.addEventListener('click', () => {
+    state.timeOfDay = btn.dataset.time; persist(); applyGraphicsAndAtmosphere(); showToast(`Время суток: ${btn.textContent}`);
+  }));
+  document.querySelectorAll('[data-season]').forEach(btn => btn.addEventListener('click', () => {
+    state.season = btn.dataset.season;
+    if (state.season === 'winter') state.rain = true;
+    persist(); applyGraphicsAndAtmosphere(); showToast(`Сезон: ${btn.textContent}`);
+  }));
+  document.getElementById('rainToggleBtn').addEventListener('click', () => { state.rain = !state.rain; persist(); applyGraphicsAndAtmosphere(); });
+  document.getElementById('soundToggleBtn').addEventListener('click', () => { soundOn = !soundOn; applyGraphicsAndAtmosphere(); });
+
+  function resize() { renderer.setSize(window.innerWidth, window.innerHeight, false); camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); }
+  window.addEventListener('resize', resize);
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    update(dt);
+    renderer.render(scene, camera);
+    requestAnimationFrame(loop);
+  }
+
+  window.onload = () => {
+    buildVehicleAndCharacter();
+    tryLoadExternalGLB('moped', 'models/moped.glb', 1.45);
+    tryLoadExternalGLB('car', 'models/car.glb', 1.65);
+    buildNPCs();
+    applyGraphicsAndAtmosphere();
+    generateOrders();
+    if (!state.nick && tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
+      state.nick = (tg.initDataUnsafe.user.username || tg.initDataUnsafe.user.first_name || '').slice(0, 18);
+    }
+    if (state.nick) document.getElementById('regNick').value = state.nick;
+    if (state.district) document.getElementById('regDistrict').value = state.district;
+    updateHudStats();
+    resize();
+    lastT = performance.now();
+    requestAnimationFrame(loop);
+  };
+})();
+</script>
+</body>
+</html>
