@@ -143,16 +143,27 @@
 
   /* FLOATING & TOAST */
   .toast {
-    position: absolute; bottom: 186px; left: 50%; transform: translateX(-50%);
+    position: absolute; bottom: 112px; left: 50%; transform: translateX(-50%);
     background: rgba(16,21,30,0.95); border: 1px solid var(--lime);
-    color: var(--lime); padding: 8px 16px; border-radius: 12px;
-    font-size: 13px; font-weight: 800; z-index: 40; opacity: 0; pointer-events: none;
-    transition: opacity 0.2s; white-space: nowrap;
+    color: var(--lime); padding: 8px 14px; border-radius: 12px;
+    font-size: 12.5px; font-weight: 800; z-index: 40; opacity: 0; pointer-events: none;
+    transition: opacity 0.2s; max-width: 92vw; text-align: center; white-space: normal;
+  }
+  .atm-route-pill {
+    margin-top: 4px; background: rgba(8, 47, 73, 0.94); border: 1px solid #38bdf8;
+    border-radius: 12px; padding: 6px 10px; font-size: 11px; font-weight: 800;
+    color: #bae6fd; display: none; align-items: center; gap: 6px; pointer-events: auto;
+    box-shadow: 0 6px 18px rgba(56, 189, 248, 0.35);
+  }
+  .atm-route-pill.show { display: inline-flex; }
+  .atm-route-x {
+    background: rgba(255,255,255,0.14); border: 0; color: #fff; border-radius: 6px;
+    padding: 2px 6px; font-size: 11px; font-weight: 900; cursor: pointer;
   }
   .toast.show { opacity: 1; }
 
   .chat-bubble {
-    position: absolute; bottom: 232px; left: 50%; transform: translateX(-50%) scale(0.92);
+    position: absolute; bottom: 158px; left: 50%; transform: translateX(-50%) scale(0.92);
     max-width: 90vw; width: 340px; padding: 10px 14px; border-radius: 16px;
     background: rgba(15, 23, 42, 0.94); border: 1.5px solid rgba(163, 230, 53, 0.65);
     color: #f8fafc; font-size: 12.5px; line-height: 1.38; z-index: 24;
@@ -338,9 +349,13 @@
 
   <!-- ACTIVE ORDER BANNER -->
   <div class="hud-center" id="hudOrderWrap">
-    <div class="order-banner">
+    <div class="order-banner" id="orderBannerBox">
       <div class="ob-top" id="obTop">🟠 Забрать: Донер на Арбате (140 м)</div>
       <div class="ob-sub" id="obSub">Доставка: пр. Достык • Осталось: 58с</div>
+    </div>
+    <div class="atm-route-pill" id="atmRoutePill">
+      <span id="atmRouteText">🏧 Маршрут до банкомата</span>
+      <button class="atm-route-x" id="atmRouteCancel" title="Отменить маршрут">✕</button>
     </div>
   </div>
 
@@ -365,7 +380,7 @@
   <!-- MAIN SCREEN OVERLAY -->
   <div class="overlay" id="mainMenuOverlay">
     <div class="card">
-      <div class="brand-tag">ALMATY COURIER • OPEN WORLD • FULL EDITION</div>
+      <div class="brand-tag">ALMATY COURIER • OPEN WORLD • v5.0</div>
       <h1>ALMATY COURIER</h1>
       <p class="sub">Полный 3D открытый мир Алматы (Центр, Медеу, Сайран, Орбита): 11 видов транспорта от велосипеда до авто, тюнинг, 30 уровней, сюжет, жильё, 4 сезона, достижения и собственная логистическая компания!</p>
 
@@ -416,6 +431,7 @@
         <button class="ptab" data-tab="story">📖 Сюжет</button>
         <button class="ptab" data-tab="quests">🏆 Квесты</button>
         <button class="ptab" data-tab="bank">💳 Банк</button>
+        <button class="ptab" data-tab="atms">🏧 Банкоматы</button>
         <button class="ptab" data-tab="chat">💬 Чат<span class="chat-badge hidden" id="tabChatBadge">0</span></button>
         <button class="ptab" data-tab="top">🏆 Топ</button>
         <button class="ptab" data-tab="life">🏠 Жизнь</button>
@@ -757,7 +773,7 @@
   // ==================== PLAYER SAVE STATE ====================
   const SAVE_KEY = 'almaty_courier_ow_v1';
   let state = {
-    nick: '', pin: '', district: 'Медеуский', loggedIn: false, wallet: 5000, bank: 0, xp: 0, ratingSum: 5.0, ratingCount: 1, deliveries: 0,
+    nick: '', pin: '', district: 'Медеуский', loggedIn: false, wallet: 5000, bank: 0, deposit: 0, xp: 0, ratingSum: 5.0, ratingCount: 1, deliveries: 0,
     vehicleId: 'city_bike', ownedVehicles: ['city_bike'], vehicleDurability: 100,
     propertyId: 'hostel', ownedProperties: ['hostel'],
     energy: 100, hunger: 100, mood: 100,
@@ -1081,6 +1097,35 @@
     scene.add(g);
   });
 
+  let activeAtmTarget = null;
+  const atmBeacon = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.9, 1.35, 36, 16, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.34, side: THREE.DoubleSide })
+  );
+  atmBeacon.position.y = 18;
+  atmBeacon.visible = false;
+  scene.add(atmBeacon);
+
+  function setAtmRoute(atm) {
+    activeAtmTarget = atm;
+    if (atm) {
+      atmBeacon.position.set(atm.x, 18, atm.z);
+      atmBeacon.visible = true;
+      document.getElementById('hudOrderWrap').classList.add('show');
+      document.getElementById('orderBannerBox').style.display = activeOrder ? 'block' : 'none';
+      document.getElementById('atmRoutePill').classList.add('show');
+      document.getElementById('phoneOverlay').classList.add('hidden');
+      mode = 'play';
+      sfxDing();
+      showToast(`🧭 Маршрут построен: ${atm.name}`);
+    } else {
+      atmBeacon.visible = false;
+      document.getElementById('atmRoutePill').classList.remove('show');
+      if (!activeOrder) document.getElementById('hudOrderWrap').classList.remove('show');
+    }
+  }
+  document.getElementById('atmRouteCancel').addEventListener('click', () => setAtmRoute(null));
+
   // Visible 3D Red-and-White Striped ЖК Barriers (blocking vehicles, passable on foot!)
   const barriers = [];
   DROPOFFS.filter(d => d.barrier).forEach(d => {
@@ -1327,6 +1372,7 @@
     beacon.visible = true;
     clientNpc.visible = false;
     document.getElementById('hudOrderWrap').classList.add('show');
+    document.getElementById('orderBannerBox').style.display = 'block';
     document.getElementById('phoneOverlay').classList.add('hidden');
     document.getElementById('mainMenuOverlay').classList.add('hidden');
     mode = 'play';
@@ -1443,7 +1489,14 @@
     activeOrder = null;
     beacon.visible = false;
     clientNpc.visible = false;
-    document.getElementById('hudOrderWrap').classList.remove('show');
+    // Deposit interest (+5% per completed delivery!)
+    if ((state.deposit || 0) > 0) {
+      const depProfit = Math.max(50, Math.round(state.deposit * 0.05));
+      state.deposit += depProfit;
+      addTx('Проценты по депозиту (+5%)', depProfit);
+    }
+    document.getElementById('orderBannerBox').style.display = 'none';
+    if (!activeAtmTarget) document.getElementById('hudOrderWrap').classList.remove('show');
     document.getElementById('actionPrompt').classList.remove('show');
     generateOrders();
     updateHudStats();
@@ -1751,9 +1804,37 @@
       });
       body.appendChild(list);
 
+    } else if (currentPhoneTab === 'atms') {
+      const sorted = ATMS.map(a => ({ ...a, dist: Math.round(Math.hypot(player.x - a.x, player.z - a.z)) })).sort((x, y) => x.dist - y.dist);
+      body.innerHTML = `<h2>🏧 Банкоматы Алматы</h2><p class="sub" style="margin-bottom:8px">Выбери банкомат, чтобы проложить синий GPS-маршрут по карте и снять наличные с банковской карты.</p>`;
+      const list = document.createElement('div'); list.className = 'list-col';
+      sorted.forEach((a, idx) => {
+        const row = document.createElement('div'); row.className = 'item-row';
+        const isCur = activeAtmTarget && activeAtmTarget.name === a.name;
+        row.innerHTML = `<div class="ir-top"><span>${idx === 0 ? '⭐ ' : '🏧 '}${a.name}</span><span style="color:#38bdf8">${a.dist} м</span></div>
+          <div class="ir-sub">${idx === 0 ? 'Ближайший банкомат к тебе' : 'Работает 24/7 • Снятие и пополнение'}</div>`;
+        const navBtn = document.createElement('button');
+        navBtn.className = isCur ? 'sec-btn' : 'primary-btn';
+        navBtn.style.marginTop = '6px';
+        navBtn.textContent = isCur ? '✕ Отменить маршрут' : '🧭 Построить маршрут по карте';
+        navBtn.addEventListener('click', () => { setAtmRoute(isCur ? null : a); if (isCur) renderPhoneBody(); });
+        row.appendChild(navBtn);
+        list.appendChild(row);
+      });
+      body.appendChild(list);
+
     } else if (currentPhoneTab === 'bank') {
-      body.innerHTML = `<div class="stat-grid" style="grid-template-columns:1fr 1fr"><div class="stat-cell"><div class="stat-v" style="color:#a3e635">${state.wallet.toLocaleString('ru-RU')} ₸</div><div class="stat-l">Наличные</div></div><div class="stat-cell"><div class="stat-v" style="color:#38bdf8">${state.bank.toLocaleString('ru-RU')} ₸</div><div class="stat-l">На карте</div></div></div>
-      <div class="sub" style="margin-bottom:8px;font-size:11.5px">🏧 Снять деньги с карты можно в любом синем банкомате на карте города!</div>`;
+      const depVal = state.deposit || 0;
+      body.innerHTML = `<div class="stat-grid" style="grid-template-columns:1fr 1fr 1fr"><div class="stat-cell"><div class="stat-v" style="color:#a3e635;font-size:14px">${state.wallet.toLocaleString('ru-RU')} ₸</div><div class="stat-l">Наличные</div></div><div class="stat-cell"><div class="stat-v" style="color:#38bdf8;font-size:14px">${state.bank.toLocaleString('ru-RU')} ₸</div><div class="stat-l">На карте</div></div><div class="stat-cell"><div class="stat-v" style="color:#facc15;font-size:14px">${depVal.toLocaleString('ru-RU')} ₸</div><div class="stat-l">Депозит +5%</div></div></div>`;
+
+      // Quick find nearest ATM button
+      const findAtmBtn = document.createElement('button'); findAtmBtn.className = 'sec-btn';
+      findAtmBtn.style.cssText = 'margin-bottom:8px;border-color:#38bdf8;color:#bae6fd';
+      findAtmBtn.textContent = '🗺️ Найти ближайший банкомат (снять наличные)';
+      findAtmBtn.addEventListener('click', () => openPhone('atms'));
+      body.appendChild(findAtmBtn);
+
+      // Card top-up
       const depBtn = document.createElement('button'); depBtn.className = 'primary-btn'; depBtn.style.marginBottom = '10px';
       depBtn.textContent = 'Пополнить карту (+2 000 ₸ с наличных)';
       depBtn.addEventListener('click', () => {
@@ -1761,6 +1842,31 @@
         else showToast('Нужно минимум 2 000 ₸ наличными');
       });
       body.appendChild(depBtn);
+
+      // Deposit box (+5% interest per completed delivery)
+      const depBox = document.createElement('div');
+      depBox.style.cssText = 'padding:10px;border-radius:14px;background:rgba(250,204,21,0.09);border:1px solid rgba(250,204,21,0.35);margin-bottom:10px';
+      depBox.innerHTML = `<div style="font-size:12px;font-weight:900;color:#fde047;margin-bottom:4px">🏦 Депозит в банке (+5% за каждый заказ)</div>
+        <div class="sub" style="margin-bottom:7px;font-size:11px">Вложи деньги с карты под проценты. За каждую доставку на депозит капает +5%!</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+          <button id="depPut2k" class="sec-btn" style="padding:8px;font-size:11.5px;border-color:#facc15;color:#fef08a">+2 000 ₸ на депозит</button>
+          <button id="depTakeAll" class="sec-btn" style="padding:8px;font-size:11.5px">Забрать на карту</button>
+        </div>`;
+      body.appendChild(depBox);
+      document.getElementById('depPut2k').addEventListener('click', () => {
+        if (state.bank >= 2000) {
+          state.bank -= 2000; state.deposit = (state.deposit || 0) + 2000;
+          addTx('Вклад на депозит', -2000); persist(); updateHudStats(); renderPhoneBody(); sfxDing();
+          showToast('🏦 +2 000 ₸ вложено на депозит!');
+        } else showToast('На карте нужно минимум 2 000 ₸ (сначала пополни карту)');
+      });
+      document.getElementById('depTakeAll').addEventListener('click', () => {
+        const curDep = state.deposit || 0;
+        if (curDep <= 0) { showToast('На депозите пока пусто'); return; }
+        state.bank += curDep; state.deposit = 0;
+        addTx('Снятие с депозита на карту', curDep); persist(); updateHudStats(); renderPhoneBody(); sfxDing();
+        showToast(`✅ ${curDep.toLocaleString('ru-RU')} ₸ переведено с депозита на карту!`);
+      });
 
       // P2P Transfer to another real player in Supabase!
       const p2pBox = document.createElement('div');
@@ -2111,6 +2217,15 @@
     const promptBtn = document.getElementById('actionPrompt');
     let nearAtm = null;
     for (const a of ATMS) { if (Math.hypot(player.x - a.x, player.z - a.z) < 7.0) { nearAtm = a; break; } }
+    if (activeAtmTarget) {
+      const da = Math.hypot(player.x - activeAtmTarget.x, player.z - activeAtmTarget.z);
+      document.getElementById('atmRouteText').textContent = `🏧 ${activeAtmTarget.name} (${Math.round(da)} м)`;
+      atmBeacon.rotation.y += dt * 1.6;
+      if (da < 7.5) {
+        showToast('🏧 Ты у банкомата! Нажми кнопку ниже, чтобы снять деньги.');
+        setAtmRoute(null);
+      }
+    }
 
     if (activeOrder) {
       if (activeOrder.timeLeft > 0) {
@@ -2180,6 +2295,21 @@
 
     mmCtx.fillStyle = '#38bdf8';
     ATMS.forEach(a => { mmCtx.beginPath(); mmCtx.arc(toM(a.x), toM(a.z), 3, 0, Math.PI * 2); mmCtx.fill(); });
+    if (activeAtmTarget) {
+      mmCtx.save();
+      mmCtx.strokeStyle = '#38bdf8';
+      mmCtx.lineWidth = 2;
+      mmCtx.setLineDash([4, 3]);
+      mmCtx.beginPath();
+      mmCtx.moveTo(toM(player.x), toM(player.z));
+      mmCtx.lineTo(toM(activeAtmTarget.x), toM(activeAtmTarget.z));
+      mmCtx.stroke();
+      mmCtx.setLineDash([]);
+      mmCtx.beginPath();
+      mmCtx.arc(toM(activeAtmTarget.x), toM(activeAtmTarget.z), 6.5, 0, Math.PI * 2);
+      mmCtx.stroke();
+      mmCtx.restore();
+    }
 
     if (activeOrder) {
       const t = activeOrder.stage === 'pickup' ? activeOrder.p : activeOrder.d;
