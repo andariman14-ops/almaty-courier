@@ -57,14 +57,14 @@
   }
 
   .hud-center {
-    position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
-    pointer-events: none; z-index: 12; display: none; flex-direction: column; align-items: center; gap: 4px;
+    position: absolute; top: 96px; right: 10px; max-width: calc(100vw - 142px);
+    pointer-events: none; z-index: 12; display: none; flex-direction: column; align-items: flex-end; gap: 4px;
   }
   .hud-center.show { display: flex; }
   .order-banner {
     background: rgba(16, 21, 30, 0.92); border: 1px solid rgba(163, 230, 53, 0.55);
     border-radius: 14px; padding: 7px 14px; text-align: center; backdrop-filter: blur(10px);
-    min-width: 210px; box-shadow: 0 8px 22px rgba(0,0,0,0.45);
+    min-width: 175px; max-width: 100%; box-shadow: 0 8px 22px rgba(0,0,0,0.45);
   }
   .ob-top { font-size: 12px; font-weight: 900; color: var(--lime); }
   .ob-sub { font-size: 11px; color: #e2e8f0; margin-top: 2px; }
@@ -143,7 +143,7 @@
 
   /* FLOATING & TOAST */
   .toast {
-    position: absolute; top: 82px; left: 50%; transform: translateX(-50%);
+    position: absolute; bottom: 186px; left: 50%; transform: translateX(-50%);
     background: rgba(16,21,30,0.95); border: 1px solid var(--lime);
     color: var(--lime); padding: 8px 16px; border-radius: 12px;
     font-size: 13px; font-weight: 800; z-index: 40; opacity: 0; pointer-events: none;
@@ -152,7 +152,7 @@
   .toast.show { opacity: 1; }
 
   .chat-bubble {
-    position: absolute; top: 132px; left: 50%; transform: translateX(-50%) scale(0.92);
+    position: absolute; bottom: 232px; left: 50%; transform: translateX(-50%) scale(0.92);
     max-width: 90vw; width: 340px; padding: 10px 14px; border-radius: 16px;
     background: rgba(15, 23, 42, 0.94); border: 1.5px solid rgba(163, 230, 53, 0.65);
     color: #f8fafc; font-size: 12.5px; line-height: 1.38; z-index: 24;
@@ -163,7 +163,7 @@
   .chat-sender { font-size: 11px; font-weight: 900; color: var(--lime); margin-bottom: 3px; }
 
   .npc-shout {
-    position: absolute; top: 196px; left: 50%; transform: translateX(-50%) scale(0.9);
+    position: absolute; bottom: 146px; left: 50%; transform: translateX(-50%) scale(0.9);
     max-width: 88vw; padding: 8px 14px; border-radius: 14px;
     background: rgba(153, 27, 27, 0.93); border: 1.5px solid rgba(251, 146, 60, 0.85);
     color: #fef3c7; font-size: 12.5px; font-weight: 800; z-index: 25;
@@ -260,6 +260,46 @@
 
   .xp-bar { width: 100%; height: 8px; border-radius: 99px; background: rgba(255,255,255,0.1); overflow: hidden; margin: 6px 0 12px; }
   .xp-fill { height: 100%; background: linear-gradient(90deg, #84cc16, #22c55e); }
+
+  .apt-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 10px 0; }
+  .apt-door-btn {
+    padding: 13px 8px; border-radius: 14px; border: 1.5px solid var(--border);
+    background: rgba(255,255,255,0.05); color: #fff; font-weight: 800; font-size: 13px;
+    cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .apt-door-btn.ok { border-color: var(--lime); background: rgba(163,230,53,0.2); }
+  .apt-door-btn.err { border-color: var(--red); background: rgba(239,68,68,0.2); }
+  .ic-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-top: 8px; }
+  .ic-key {
+    padding: 12px; border-radius: 12px; border: 1px solid var(--border);
+    background: rgba(255,255,255,0.07); color: #fff; font-size: 16px; font-weight: 900; cursor: pointer;
+  }
+  .ic-screen {
+    text-align: center; padding: 9px; border-radius: 12px; background: #050810;
+    border: 1px solid rgba(56,189,248,0.5); font-size: 20px; font-weight: 900; letter-spacing: 6px; color: #38bdf8; margin: 8px 0;
+  }
+  .apt-door-scene {
+    margin: 12px auto; width: 170px; height: 210px; border-radius: 14px 14px 4px 4px;
+    background: linear-gradient(180deg, #451a03, #78350f); border: 4px solid #92400e;
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    transition: all 0.35s ease; box-shadow: 0 12px 28px rgba(0,0,0,0.5);
+  }
+  .apt-door-scene.opened {
+    background: radial-gradient(circle at 50% 45%, #fef3c7, #1e293b);
+    border-color: var(--lime);
+  }
+
+    .ico-btn, .ptab { position: relative; }
+    .chat-badge {
+      position: absolute; top: -5px; right: -5px;
+      min-width: 18px; height: 18px; padding: 0 5px;
+      border-radius: 999px; background: #ef4444; color: #ffffff;
+      font-size: 11px; font-weight: 800; line-height: 18px; text-align: center;
+      box-shadow: 0 2px 8px rgba(239, 68, 68, 0.7); border: 1.5px solid #0b1120;
+      pointer-events: none; z-index: 6;
+    }
+    .ptab .chat-badge { top: -6px; right: -4px; min-width: 16px; height: 16px; font-size: 10px; line-height: 16px; }
+    .chat-badge.hidden { display: none !important; }
 </style>
 </head>
 <body>
@@ -283,7 +323,7 @@
     <div class="hud-right">
       <div class="icon-bar">
         <button class="ico-btn lime" id="phoneBtn" title="Смартфон курьера">📱</button>
-        <button class="ico-btn lime" id="chatQuickBtn" title="Чат и знакомства">💬</button>
+        <button class="ico-btn lime" id="chatQuickBtn" title="Чат и знакомства">💬<span class="chat-badge hidden" id="hudChatBadge">0</span></button>
         <button class="ico-btn" id="camBtn" title="Камера">🎥</button>
         <button class="ico-btn" id="settingsQuickBtn" title="Настройки и графика">⚙️</button>
         <button class="ico-btn" id="homeBtn" title="Главное меню">🏠</button>
@@ -376,7 +416,7 @@
         <button class="ptab" data-tab="story">📖 Сюжет</button>
         <button class="ptab" data-tab="quests">🏆 Квесты</button>
         <button class="ptab" data-tab="bank">💳 Банк</button>
-        <button class="ptab" data-tab="chat">💬 Чат</button>
+        <button class="ptab" data-tab="chat">💬 Чат<span class="chat-badge hidden" id="tabChatBadge">0</span></button>
         <button class="ptab" data-tab="top">🏆 Топ</button>
         <button class="ptab" data-tab="life">🏠 Жизнь</button>
         <button class="ptab" data-tab="profile">⭐ 30 Ур.</button>
@@ -419,6 +459,54 @@
       </div>
 
       <button class="primary-btn" id="closeSettingsBtn">Применить и играть</button>
+    </div>
+  </div>
+
+  <!-- ATM MODAL (Снять / Внести наличные с банковской карты) -->
+  <div class="overlay hidden" id="atmOverlay">
+    <div class="card">
+      <div class="brand-tag">🏧 БАНКОМАТ АЛМАТЫ 24/7</div>
+      <h2>Снятие и пополнение</h2>
+      <div class="stat-grid" style="grid-template-columns:1fr 1fr">
+        <div class="stat-cell"><div class="stat-v" style="color:#a3e635" id="atmWallet">0 ₸</div><div class="stat-l">Наличные</div></div>
+        <div class="stat-cell"><div class="stat-v" style="color:#38bdf8" id="atmBank">0 ₸</div><div class="stat-l">На карте</div></div>
+      </div>
+      <div class="menu-grid" style="margin-top:0">
+        <button class="sec-btn" id="atmWd1k">Снять 1 000 ₸</button>
+        <button class="sec-btn" id="atmWd5k">Снять 5 000 ₸</button>
+        <button class="sec-btn" id="atmWdAll">Снять всё с карты</button>
+        <button class="sec-btn" id="atmDep2k">Внести 2 000 ₸</button>
+      </div>
+      <button class="primary-btn" id="closeAtmBtn" style="margin-top:12px">Забрать карту</button>
+    </div>
+  </div>
+
+  <!-- APARTMENT / ENTRANCE / INTERCOM / DOOR DELIVERY MODAL -->
+  <div class="overlay hidden" id="aptOverlay">
+    <div class="card">
+      <div class="brand-tag" id="aptBadge">🏢 ДОСТАВКА ДО ДВЕРИ</div>
+      <h2 id="aptTitle">ЖК Рамс Сити</h2>
+      <p class="sub" id="aptSub">Найди нужный подъезд!</p>
+
+      <div id="aptStep1">
+        <div class="apt-grid" id="aptDoorsGrid"></div>
+      </div>
+
+      <div id="aptStep2" style="display:none">
+        <div class="sub" style="margin-bottom:4px">Код домофона: <b style="color:#38bdf8" id="aptCodeHint">314</b> (или позвони клиенту)</div>
+        <div class="ic-screen" id="aptCodeDisp">---</div>
+        <button class="sec-btn" id="aptCallBtn" style="margin-bottom:6px;border-color:#38bdf8;color:#bae6fd">📞 Позвонить по домофону в квартиру</button>
+        <div class="ic-pad" id="aptKeypad"></div>
+      </div>
+
+      <div id="aptStep3" style="display:none;text-align:center">
+        <div class="apt-door-scene" id="aptDoorScene">
+          <div style="font-size:38px" id="aptDoorIcon">🚪</div>
+          <div style="font-size:13px;font-weight:900;margin-top:6px" id="aptDoorNum">Кв. 42</div>
+        </div>
+        <p class="sub" id="aptClientReaction" style="margin-bottom:10px">Ты поднялся к квартире. Постучи и передай заказ!</p>
+        <button class="primary-btn" id="aptKnockBtn">✊ Постучать и передать заказ</button>
+      </div>
     </div>
   </div>
 </div>
@@ -961,15 +1049,37 @@
     { name: 'Dostyk Plaza', cat: 'Премиум', item: '🎁 Подарочный бокс', x: 112, z: 48 }
   ];
   const DROPOFFS = [
-    { name: 'ЖК Рамс Сити (Подъезд 2)', x: -112, z: 48, barrier: true },
+    { name: 'ЖК Рамс Сити (Подъезд 2)', x: -112, z: 48, barrier: true, indoor: true },
     { name: 'Гостиница Казахстан (Вход)', x: 112, z: -32 },
-    { name: 'Площадь Астана (Офис 14)', x: -52, z: -112 },
-    { name: 'ЖК на Назарбаева 120', x: 48, z: 112, barrier: true },
+    { name: 'Площадь Астана (Офис 14)', x: -52, z: -112, indoor: true },
+    { name: 'ЖК на Назарбаева 120', x: 48, z: 112, barrier: true, indoor: true },
     { name: 'Парк 28 панфиловцев', x: 24, z: 24 },
     { name: 'Горная дорога Медеу', x: 112, z: 120, isMedeu: true },
     { name: 'Озеро Сайран (Ауэзовский)', x: -112, z: -32 }
   ];
 
+
+
+  // 4 Glowing 3D ATMs (Банкоматы) across Almaty sidewalks!
+  const ATMS = [
+    { name: 'Банкомат (Достык / Абая)', x: 49, z: 31 },
+    { name: 'Банкомат (Арбат / Жибек Жолы)', x: 31, z: -111 },
+    { name: 'Банкомат (Толе би / Байтурсынова)', x: -49, z: -49 },
+    { name: 'Банкомат (Аль-Фараби / Нурлы Тау)', x: -31, z: 111 }
+  ];
+  ATMS.forEach(a => {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.5, 1.1), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.5, roughness: 0.3 }));
+    body.position.y = 1.25; body.castShadow = true; g.add(body);
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.7), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    scr.position.set(0, 1.65, 0.56); g.add(scr);
+    const topSign = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.5), new THREE.MeshBasicMaterial({ map: makeSignTex('ATM 24/7', '', '#0284c7', '#ffffff'), side: THREE.DoubleSide }));
+    topSign.position.set(0, 2.75, 0); g.add(topSign);
+    const pad = new THREE.Mesh(new THREE.RingGeometry(1.6, 2.2, 18), new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide }));
+    pad.rotation.x = -Math.PI / 2; pad.position.y = 0.12; g.add(pad);
+    g.position.set(a.x, 0, a.z);
+    scene.add(g);
+  });
 
   // Visible 3D Red-and-White Striped ЖК Barriers (blocking vehicles, passable on foot!)
   const barriers = [];
@@ -1211,7 +1321,7 @@
 
   function acceptOrder(ord) {
     ensureAudio(); sfxDing(); haptic('medium');
-    activeOrder = Object.assign({}, ord, { stage: 'pickup', timeLeft: ord.timeLimit });
+    activeOrder = Object.assign({}, ord, { stage: 'pickup', timeLeft: ord.timeLimit, lateSeconds: 0, entrance: 1 + Math.floor(Math.random() * 4), aptNum: 10 + Math.floor(Math.random() * 88), intercom: String(100 + Math.floor(Math.random() * 899)) });
     beacon.position.set(ord.p.x, 0, ord.p.z);
     bBeam.material.color.setHex(0xf97316); bRing.material.color.setHex(0xf97316);
     beacon.visible = true;
@@ -1280,38 +1390,192 @@
         showToast('🚧 Шлагбаум ЖК закрыт! Нажми 🚶 Спеш. и передай заказ пешком!');
         return;
       }
-      sfxWin(); haptic('heavy');
-      const bonus = activeOrder.timeLeft > 10 ? 300 : 0;
-      const total = activeOrder.pay + bonus;
-      const prevLvl = getLevelInfo(state.xp).cur.level;
-      state.wallet += total;
-      state.xp += activeOrder.xpGain;
-      state.deliveries += 1;
-      state.dailyCount = (state.dailyCount || 0) + 1;
-      if (state.timeOfDay === 'night') state.nightDone = true;
-      if (state.rain) state.rainDone = true;
-      if (activeOrder.d.isMedeu || activeOrder.d.name.includes('Достык')) state.medeuDone = true;
-      state.energy = Math.max(10, state.energy - 8);
-      state.hunger = Math.max(10, state.hunger - 6);
-      addTx(`Доставка: ${activeOrder.p.name}`, total);
-      const newLvl = getLevelInfo(state.xp).cur;
-      if (newLvl.level > prevLvl) {
-        state.wallet += newLvl.reward;
-        addTx(`Новый уровень ${newLvl.level}: ${newLvl.title}`, newLvl.reward);
-        showToast(`🎉 УРОВЕНЬ ${newLvl.level} (${newLvl.title})! +${newLvl.reward} ₸`);
-      } else {
-        showToast(`✅ Доставлено! +${total} ₸ и +${activeOrder.xpGain} XP`);
+      if (activeOrder.d.indoor) {
+        openApartmentDelivery();
+        return;
       }
-      persist(); syncCourierToCloud();
-      activeOrder = null;
-      beacon.visible = false;
-      clientNpc.visible = false;
-      document.getElementById('hudOrderWrap').classList.remove('show');
-      document.getElementById('actionPrompt').classList.remove('show');
-      generateOrders();
-      updateHudStats();
+      finalizeOrderPayout();
     }
   }
+
+
+  function finalizeOrderPayout() {
+    if (!activeOrder) return;
+    const lateSec = Math.floor(activeOrder.lateSeconds || 0);
+    const latePenalty = lateSec > 0 ? Math.min(Math.round(activeOrder.pay * 0.7), lateSec * 15) : 0;
+    const bonus = (lateSec === 0 && activeOrder.timeLeft > 10) ? 300 : 0;
+    const total = Math.max(100, activeOrder.pay + bonus - latePenalty);
+
+    if (latePenalty > 0) {
+      sfxHit(); haptic('medium');
+      state.ratingSum += 2.5; state.ratingCount += 1;
+      const angry = [
+        `😠 Клиент: Ты что так опоздал на ${lateSec}с?! Еда уже остыла! Удержал -${latePenalty} ₸!`,
+        `😠 Клиент: Я час жду, донер холодный! Плачу на ${latePenalty} ₸ меньше!`
+      ];
+      showClientChat('😠 Недовольный клиент', angry[Math.floor(Math.random() * angry.length)]);
+    } else {
+      sfxWin(); haptic('heavy');
+      state.ratingSum += 5.0; state.ratingCount += 1;
+      showClientChat('😊 Клиент', bonus > 0 ? `Рахмет, бауырым! Всё горячее, держи +${bonus} ₸ чаевых!` : 'Спасибо, всё вовремя!');
+    }
+
+    const prevLvl = getLevelInfo(state.xp).cur.level;
+    state.wallet += total;
+    state.xp += activeOrder.xpGain;
+    state.deliveries += 1;
+    state.dailyCount = (state.dailyCount || 0) + 1;
+    if (state.timeOfDay === 'night') state.nightDone = true;
+    if (state.rain) state.rainDone = true;
+    if (activeOrder.d.isMedeu || activeOrder.d.name.includes('Достык')) state.medeuDone = true;
+    state.energy = Math.max(10, state.energy - 8);
+    state.hunger = Math.max(10, state.hunger - 6);
+    addTx(latePenalty > 0 ? `Опоздание (-${latePenalty} ₸): ${activeOrder.p.name}` : `Доставка: ${activeOrder.p.name}`, total);
+    const newLvl = getLevelInfo(state.xp).cur;
+    if (newLvl.level > prevLvl) {
+      state.wallet += newLvl.reward;
+      addTx(`Новый уровень ${newLvl.level}: ${newLvl.title}`, newLvl.reward);
+      showToast(`🎉 УРОВЕНЬ ${newLvl.level} (${newLvl.title})! +${newLvl.reward} ₸`);
+    } else {
+      showToast(latePenalty > 0 ? `⚠️ Опоздал! Получено ${total} ₸ (штраф -${latePenalty} ₸)` : `✅ Доставлено! +${total} ₸ и +${activeOrder.xpGain} XP`);
+    }
+    persist(); syncCourierToCloud();
+    activeOrder = null;
+    beacon.visible = false;
+    clientNpc.visible = false;
+    document.getElementById('hudOrderWrap').classList.remove('show');
+    document.getElementById('actionPrompt').classList.remove('show');
+    generateOrders();
+    updateHudStats();
+  }
+
+  // Interactive 3-Step Apartment Delivery (Entrance -> Intercom / Call -> Apartment Door Opens!)
+  let aptEnteredCode = '';
+  let aptDoorOpened = false;
+  function openApartmentDelivery() {
+    mode = 'menu';
+    document.getElementById('aptTitle').textContent = activeOrder.d.name;
+    document.getElementById('aptSub').textContent = `Найди Подъезд №${activeOrder.entrance}, чтобы зайти в дом!`;
+    document.getElementById('aptStep1').style.display = 'block';
+    document.getElementById('aptStep2').style.display = 'none';
+    document.getElementById('aptStep3').style.display = 'none';
+    document.getElementById('aptOverlay').classList.remove('hidden');
+
+    const grid = document.getElementById('aptDoorsGrid');
+    grid.innerHTML = '';
+    const notes = ['Возле арки', 'Со двора', 'У детской площадки', 'Возле магазина'];
+    [1, 2, 3, 4].sort(() => Math.random() - 0.5).forEach((num, idx) => {
+      const b = document.createElement('button');
+      b.className = 'apt-door-btn';
+      b.innerHTML = `<span style="font-size:22px">🏢</span><span>Подъезд №${num}</span><small style="color:#94a3b8;font-size:10.5px">${notes[idx]}</small>`;
+      b.addEventListener('click', () => {
+        ensureAudio();
+        if (num === activeOrder.entrance) {
+          b.classList.add('ok'); sfxDing(); haptic('light');
+          setTimeout(showIntercomStep, 220);
+        } else {
+          b.classList.add('err'); sfxHit();
+          activeOrder.lateSeconds = (activeOrder.lateSeconds || 0) + 3;
+          showToast('Не тот подъезд! Потерял 3 сек');
+        }
+      });
+      grid.appendChild(b);
+    });
+  }
+
+  function showIntercomStep() {
+    document.getElementById('aptStep1').style.display = 'none';
+    document.getElementById('aptStep2').style.display = 'block';
+    document.getElementById('aptSub').textContent = 'Открой подъезд по коду домофона или позвони в квартиру!';
+    aptEnteredCode = '';
+    document.getElementById('aptCodeHint').textContent = activeOrder.intercom;
+    document.getElementById('aptCodeDisp').textContent = '---';
+    const pad = document.getElementById('aptKeypad');
+    pad.innerHTML = '';
+    ['1','2','3','4','5','6','7','8','9','⌫','0','✔'].forEach(k => {
+      const btn = document.createElement('button'); btn.className = 'ic-key'; btn.textContent = k;
+      btn.addEventListener('click', () => {
+        ensureAudio(); tone(660, 0.06, 'square', 0.07);
+        if (k === '⌫') aptEnteredCode = aptEnteredCode.slice(0, -1);
+        else if (k === '✔') {
+          if (aptEnteredCode === activeOrder.intercom) showDoorStep();
+          else { sfxHit(); aptEnteredCode = ''; showToast('Неверный код домофона!'); }
+        } else if (aptEnteredCode.length < 3) {
+          aptEnteredCode += k;
+          if (aptEnteredCode === activeOrder.intercom) {
+            document.getElementById('aptCodeDisp').textContent = aptEnteredCode;
+            setTimeout(showDoorStep, 180); return;
+          }
+        }
+        document.getElementById('aptCodeDisp').textContent = aptEnteredCode.padEnd(3, '-');
+      });
+      pad.appendChild(btn);
+    });
+  }
+
+  document.getElementById('aptCallBtn').addEventListener('click', () => {
+    ensureAudio(); sfxDing();
+    showToast('📞 Клиент: «Заходите, открыл домофон!»');
+    setTimeout(showDoorStep, 450);
+  });
+
+  function showDoorStep() {
+    document.getElementById('aptStep2').style.display = 'none';
+    document.getElementById('aptStep3').style.display = 'block';
+    aptDoorOpened = false;
+    const sc = document.getElementById('aptDoorScene');
+    sc.classList.remove('opened');
+    document.getElementById('aptDoorIcon').textContent = '🚪';
+    document.getElementById('aptDoorNum').textContent = `Кв. ${activeOrder.aptNum}`;
+    document.getElementById('aptClientReaction').textContent = 'Ты поднялся на этаж к двери клиента. Постучи и отдай заказ!';
+    document.getElementById('aptKnockBtn').textContent = '✊ Постучать в дверь';
+  }
+
+  document.getElementById('aptKnockBtn').addEventListener('click', () => {
+    ensureAudio();
+    if (!aptDoorOpened) {
+      aptDoorOpened = true;
+      sfxDing(); haptic('light');
+      const late = Math.floor(activeOrder.lateSeconds || 0);
+      document.getElementById('aptDoorScene').classList.add('opened');
+      document.getElementById('aptDoorIcon').textContent = late > 0 ? '😠' : '😊';
+      document.getElementById('aptDoorNum').textContent = late > 0 ? 'Дверь открыта!' : 'Клиент рад!';
+      document.getElementById('aptClientReaction').textContent = late > 0
+        ? `«Ну наконец-то! Опоздал на ${late}с, еда остыла! Штраф -${Math.min(Math.round(activeOrder.pay * 0.7), late * 15)} ₸!»`
+        : '«О, спасибо большое, ещё горячее! Держи оплату!»';
+      document.getElementById('aptKnockBtn').textContent = '🤝 Передать заказ и получить оплату';
+    } else {
+      document.getElementById('aptOverlay').classList.add('hidden');
+      mode = 'play';
+      finalizeOrderPayout();
+    }
+  });
+
+  // ATM Modal Controls
+  function openAtmModal() {
+    mode = 'menu';
+    document.getElementById('atmWallet').textContent = state.wallet.toLocaleString('ru-RU') + ' ₸';
+    document.getElementById('atmBank').textContent = state.bank.toLocaleString('ru-RU') + ' ₸';
+    document.getElementById('atmOverlay').classList.remove('hidden');
+  }
+  function atmWithdraw(amt) {
+    ensureAudio();
+    const take = amt === 'all' ? state.bank : Math.min(amt, state.bank);
+    if (take <= 0) { showToast('На банковской карте пусто'); return; }
+    state.bank -= take; state.wallet += take;
+    addTx('Снятие в банкомате', take); persist(); updateHudStats(); sfxDing();
+    openAtmModal(); showToast(`💵 Снято ${take.toLocaleString('ru-RU')} ₸ наличными!`);
+  }
+  document.getElementById('atmWd1k').addEventListener('click', () => atmWithdraw(1000));
+  document.getElementById('atmWd5k').addEventListener('click', () => atmWithdraw(5000));
+  document.getElementById('atmWdAll').addEventListener('click', () => atmWithdraw('all'));
+  document.getElementById('atmDep2k').addEventListener('click', () => {
+    ensureAudio();
+    if (state.wallet < 2000) { showToast('Нужно минимум 2 000 ₸ наличными'); return; }
+    state.wallet -= 2000; state.bank += 2000;
+    addTx('Внесение в банкомат', -2000); persist(); updateHudStats(); sfxDing(); openAtmModal();
+  });
+  document.getElementById('closeAtmBtn').addEventListener('click', () => { document.getElementById('atmOverlay').classList.add('hidden'); mode = 'play'; });
 
   // ==================== SMARTPHONE UI RENDERING ====================
   function updateHudStats() {
@@ -1339,6 +1603,7 @@
   }
 
   function renderPhoneBody() {
+    if (currentPhoneTab === 'chat') markChatRead();
     const body = document.getElementById('phoneBody');
     const info = getLevelInfo(state.xp);
     body.innerHTML = '';
@@ -1487,14 +1752,54 @@
       body.appendChild(list);
 
     } else if (currentPhoneTab === 'bank') {
-      body.innerHTML = `<div class="stat-grid" style="grid-template-columns:1fr 1fr"><div class="stat-cell"><div class="stat-v" style="color:#a3e635">${state.wallet.toLocaleString('ru-RU')} ₸</div><div class="stat-l">Наличные</div></div><div class="stat-cell"><div class="stat-v" style="color:#38bdf8">${state.bank.toLocaleString('ru-RU')} ₸</div><div class="stat-l">Банк счёт</div></div></div>`;
+      body.innerHTML = `<div class="stat-grid" style="grid-template-columns:1fr 1fr"><div class="stat-cell"><div class="stat-v" style="color:#a3e635">${state.wallet.toLocaleString('ru-RU')} ₸</div><div class="stat-l">Наличные</div></div><div class="stat-cell"><div class="stat-v" style="color:#38bdf8">${state.bank.toLocaleString('ru-RU')} ₸</div><div class="stat-l">На карте</div></div></div>
+      <div class="sub" style="margin-bottom:8px;font-size:11.5px">🏧 Снять деньги с карты можно в любом синем банкомате на карте города!</div>`;
       const depBtn = document.createElement('button'); depBtn.className = 'primary-btn'; depBtn.style.marginBottom = '10px';
-      depBtn.textContent = 'Перевести 2 000 ₸ в банк';
+      depBtn.textContent = 'Пополнить карту (+2 000 ₸ с наличных)';
       depBtn.addEventListener('click', () => {
-        if (state.wallet >= 2000) { state.wallet -= 2000; state.bank += 2000; addTx('Перевод в банк', -2000); persist(); updateHudStats(); renderPhoneBody(); sfxDing(); }
-        else showToast('Нужно минимум 2 000 ₸ в кошельке');
+        if (state.wallet >= 2000) { state.wallet -= 2000; state.bank += 2000; addTx('Пополнение карты', -2000); persist(); updateHudStats(); renderPhoneBody(); sfxDing(); }
+        else showToast('Нужно минимум 2 000 ₸ наличными');
       });
       body.appendChild(depBtn);
+
+      // P2P Transfer to another real player in Supabase!
+      const p2pBox = document.createElement('div');
+      p2pBox.style.cssText = 'padding:10px;border-radius:14px;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.35);margin-bottom:10px';
+      p2pBox.innerHTML = `<div style="font-size:12px;font-weight:900;color:#bae6fd;margin-bottom:6px">💸 Перевод другому курьеру (с карты)</div>
+        <input id="p2pNick" class="reg-inp" style="margin-bottom:6px" placeholder="Ник игрока (например: Ермек)">
+        <input id="p2pAmt" class="reg-inp" style="margin-bottom:6px" type="number" inputmode="numeric" placeholder="Сумма в ₸ (например: 1000)">
+        <button id="p2pSendBtn" class="sec-btn" style="border-color:#38bdf8;color:#bae6fd">Перевести деньги игроку</button>`;
+      body.appendChild(p2pBox);
+      document.getElementById('p2pSendBtn').addEventListener('click', async () => {
+        const targetRaw = (document.getElementById('p2pNick').value || '').trim().replace(/^@+/, '');
+        const amt = Math.floor(Number(document.getElementById('p2pAmt').value) || 0);
+        if (targetRaw.length < 2) { showToast('Введи ник получателя'); return; }
+        if (amt < 100) { showToast('Минимум 100 ₸ для перевода'); return; }
+        if (state.bank < amt) { showToast('На банковской карте недостаточно средств! Сначала пополни карту.'); return; }
+        if (state.nick && targetRaw.toLowerCase() === state.nick.toLowerCase()) { showToast('Нельзя перевести самому себе'); return; }
+        try {
+          const r = await fetch(`${SB_URL}/rest/v1/courier_players?nick_key=eq.${encodeURIComponent(targetRaw.toLowerCase())}&select=*`, { headers: sbHeaders() });
+          const rows = r.ok ? await r.json() : [];
+          if (!rows.length) { showToast(`Игрок @${targetRaw} не найден в базе!`); return; }
+          const rec = rows[0];
+          const newRecWallet = (rec.wallet_kzt || 0) + amt;
+          const up = await fetch(`${SB_URL}/rest/v1/courier_players?nick_key=eq.${encodeURIComponent(rec.nick_key)}`, {
+            method: 'PATCH',
+            headers: sbHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ wallet_kzt: newRecWallet })
+          });
+          if (!up.ok) { showToast('Не удалось перевести (проверь права в Supabase)'); return; }
+          state.bank -= amt;
+          addTx(`Перевод @${rec.nick}`, -amt);
+          persist(); syncCourierToCloud(); updateHudStats(); renderPhoneBody(); sfxWin();
+          showToast(`💸 Переведено ${amt} ₸ игроку @${rec.nick}!`);
+          // Announce in live chat
+          fetch(`${SB_URL}/rest/v1/courier_chat`, {
+            method: 'POST', headers: sbHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ nick: 'БАНК 02', district: 'Алматы', message: `💸 @${state.nick || 'Курьер'} перевёл ${amt} ₸ игроку @${rec.nick}!` })
+          }).catch(() => {});
+        } catch (e) { showToast('Переводы работают на GitHub Pages / Telegram'); }
+      });
       const hList = document.createElement('div'); hList.className = 'list-col';
       state.history.slice(0, 6).forEach(h => {
         const d = document.createElement('div'); d.className = 'item-row'; d.style.cursor = 'default';
@@ -1524,9 +1829,10 @@
       const loadChat = async () => {
         if (currentPhoneTab !== 'chat') return;
         try {
-          const r = await fetch(`${SB_URL}/rest/v1/courier_chat?select=nick,district,message&order=created_at.desc&limit=35`, { headers: sbHeaders() });
+          const r = await fetch(`${SB_URL}/rest/v1/courier_chat?select=nick,district,message,created_at&order=created_at.desc&limit=35`, { headers: sbHeaders() });
           if (r.ok) {
             const rows = (await r.json()).reverse();
+            markChatRead(rows.length ? rows[rows.length - 1].created_at : '');
             feed.innerHTML = rows.length ? '' : '<div class="chat-msg">Чат пока пуст. Напиши привет и свой район!</div>';
             rows.forEach(m => {
               const d = document.createElement('div'); d.className = 'chat-msg'; d.style.cursor = 'pointer';
@@ -1801,23 +2107,44 @@
       if (footLegR) footLegR.rotation.x = -walkSwing;
     }
 
-    // Active Order Distance & Action Prompt
+    // Active Order Distance, Late Penalty (-15 ₸/sec), & ATM Proximity Action Prompt
     const promptBtn = document.getElementById('actionPrompt');
+    let nearAtm = null;
+    for (const a of ATMS) { if (Math.hypot(player.x - a.x, player.z - a.z) < 7.0) { nearAtm = a; break; } }
+
     if (activeOrder) {
-      activeOrder.timeLeft = Math.max(0, activeOrder.timeLeft - dt);
+      if (activeOrder.timeLeft > 0) {
+        activeOrder.timeLeft = Math.max(0, activeOrder.timeLeft - dt);
+      } else {
+        activeOrder.lateSeconds = (activeOrder.lateSeconds || 0) + dt;
+      }
       const tgt = activeOrder.stage === 'pickup' ? activeOrder.p : activeOrder.d;
       const d = Math.hypot(player.x - tgt.x, player.z - tgt.z);
+      const lateSec = Math.floor(activeOrder.lateSeconds || 0);
+      const latePen = lateSec > 0 ? Math.min(Math.round(activeOrder.pay * 0.7), lateSec * 15) : 0;
+
       document.getElementById('obTop').textContent = activeOrder.stage === 'pickup'
-        ? `🟠 Забрать: ${activeOrder.p.name} (${Math.round(d)} м)`
-        : `🟢 Доставить: ${activeOrder.d.name} (${Math.round(d)} м)`;
-      document.getElementById('obSub').textContent = `Оплата: ${activeOrder.pay} ₸ • Осталось: ${Math.ceil(activeOrder.timeLeft)}с`;
+        ? `🟠 ${activeOrder.p.name} (${Math.round(d)} м)`
+        : `🟢 ${activeOrder.d.name} (${Math.round(d)} м)`;
+      document.getElementById('obSub').textContent = lateSec > 0
+        ? `⚠️ Опоздание ${lateSec}с (штраф -${latePen} ₸)`
+        : `${activeOrder.pay} ₸ • Осталось: ${Math.ceil(activeOrder.timeLeft)}с`;
 
       if (d < 9.5) {
-        promptBtn.textContent = activeOrder.stage === 'pickup' ? '📦 Забрать заказ (E)' : '🤝 Передать клиенту (E)';
+        promptBtn.dataset.mode = 'order';
+        promptBtn.textContent = activeOrder.stage === 'pickup' ? '📦 Забрать заказ (E)' : (activeOrder.d.indoor ? '🏢 Зайти в подъезд (E)' : '🤝 Передать клиенту (E)');
+        promptBtn.classList.add('show');
+      } else if (nearAtm) {
+        promptBtn.dataset.mode = 'atm';
+        promptBtn.textContent = '🏧 Банкомат: снять/внести (E)';
         promptBtn.classList.add('show');
       } else {
         promptBtn.classList.remove('show');
       }
+    } else if (nearAtm) {
+      promptBtn.dataset.mode = 'atm';
+      promptBtn.textContent = '🏧 Банкомат: снять/внести (E)';
+      promptBtn.classList.add('show');
     } else {
       promptBtn.classList.remove('show');
     }
@@ -1850,6 +2177,9 @@
     });
     mmCtx.fillStyle = 'rgba(34,197,94,0.32)';
     mmCtx.fillRect(toM(-28), toM(-28), toM(28) - toM(-28), toM(28) - toM(-28));
+
+    mmCtx.fillStyle = '#38bdf8';
+    ATMS.forEach(a => { mmCtx.beginPath(); mmCtx.arc(toM(a.x), toM(a.z), 3, 0, Math.PI * 2); mmCtx.fill(); });
 
     if (activeOrder) {
       const t = activeOrder.stage === 'pickup' ? activeOrder.p : activeOrder.d;
@@ -1887,7 +2217,8 @@
   }
   bindHold('gasBtn', 'gas'); bindHold('brakeBtn', 'brake');
   document.getElementById('mountBtn').addEventListener('click', toggleMount);
-  document.getElementById('actionPrompt').addEventListener('click', handleAction);
+  function triggerContextAction() { const pb = document.getElementById('actionPrompt'); if (pb.classList.contains('show') && pb.dataset.mode === 'atm') openAtmModal(); else handleAction(); }
+  document.getElementById('actionPrompt').addEventListener('click', triggerContextAction);
 
   window.addEventListener('keydown', (e) => {
     if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = true;
@@ -1895,7 +2226,7 @@
     else if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
     else if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
     else if (e.code === 'Space') { e.preventDefault(); keys.gas = true; }
-    else if (e.code === 'KeyE') handleAction();
+    else if (e.code === 'KeyE') triggerContextAction();
     else if (e.code === 'KeyF') toggleMount();
   });
   window.addEventListener('keyup', (e) => {
@@ -1940,6 +2271,63 @@
     persist(); buildVehicleAndCharacter(); updateHudStats(); refreshAuthUI();
     showToast('Вышел из профиля. Новый игрок начнёт с нуля!');
   });
+  // Unread chat badge (red counter on HUD chat icon & Phone chat tab)
+  let unreadChatCount = 0;
+  let lastSeenChatTs = '';
+  try { lastSeenChatTs = localStorage.getItem('almaty_courier_chat_seen_ts') || ''; } catch (e) {}
+  let chatBadgeInitDone = !!lastSeenChatTs;
+
+  function updateChatBadges() {
+    const txt = unreadChatCount > 99 ? '99+' : String(unreadChatCount);
+    ['hudChatBadge', 'tabChatBadge'].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = txt;
+      el.classList.toggle('hidden', unreadChatCount <= 0);
+    });
+  }
+
+  function markChatRead(latestTs) {
+    unreadChatCount = 0;
+    if (latestTs && (!lastSeenChatTs || latestTs > lastSeenChatTs)) {
+      lastSeenChatTs = latestTs;
+      try { localStorage.setItem('almaty_courier_chat_seen_ts', lastSeenChatTs); } catch (e) {}
+    }
+    chatBadgeInitDone = true;
+    updateChatBadges();
+  }
+
+  async function pollUnreadChat() {
+    try {
+      const r = await fetch(`${SB_URL}/rest/v1/courier_chat?select=nick,created_at&order=created_at.desc&limit=30`, { headers: sbHeaders() });
+      if (!r.ok) return;
+      const rows = await r.json();
+      if (!rows || !rows.length) { chatBadgeInitDone = true; return; }
+      const newestTs = rows[0].created_at || '';
+      const chatOpen = currentPhoneTab === 'chat' && !document.getElementById('phoneOverlay').classList.contains('hidden');
+      if (chatOpen) {
+        markChatRead(newestTs);
+        return;
+      }
+      if (!chatBadgeInitDone) {
+        markChatRead(newestTs);
+        return;
+      }
+      const tgUser = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? tg.initDataUnsafe.user : null;
+      const myNick = (state.nick || (tgUser && (tgUser.username || tgUser.first_name)) || '').toLowerCase();
+      let count = 0;
+      for (const row of rows) {
+        if (!row.created_at || row.created_at <= lastSeenChatTs) break;
+        if ((row.nick || '').toLowerCase() === myNick) continue;
+        count++;
+      }
+      unreadChatCount = count;
+      updateChatBadges();
+    } catch (e) {}
+  }
+  setTimeout(pollUnreadChat, 1800);
+  setInterval(pollUnreadChat, 6000);
+
   document.getElementById('chatQuickBtn').addEventListener('click', () => openPhone('chat'));
 
   document.getElementById('playStartBtn').addEventListener('click', async () => {
