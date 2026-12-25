@@ -366,6 +366,19 @@
       transform: scale(0.92); background: rgba(163, 230, 53, 0.28); border-color: #a3e635; color: #a3e635;
     }
     .joy-wrap.hidden-ctrl, .steer-wrap.hidden-ctrl { display: none !important; }
+    .right-controls {
+      position: absolute; bottom: max(16px, env(safe-area-inset-bottom)); right: 12px;
+      display: grid; grid-template-columns: repeat(2, 60px); gap: 8px; align-items: end; z-index: 14;
+    }
+    .ctrl-run {
+      background: linear-gradient(135deg, rgba(14,165,233,0.9), rgba(2,132,199,0.92)) !important;
+      border-color: #7dd3fc !important; color: #fff !important;
+    }
+    .ctrl-rev {
+      background: rgba(51, 65, 85, 0.88) !important;
+      border-color: rgba(148, 163, 184, 0.55) !important;
+    }
+    .ctrl-hidden { display: none !important; }
 </style>
 </head>
 <body>
@@ -437,14 +450,16 @@
   <div class="joy-wrap hidden-ctrl" id="joyWrap"><div class="joy-knob" id="joyKnob"></div></div>
   <div class="right-controls">
     <button class="ctrl-circle" id="mountBtn"><span>🚶</span><small style="font-size:9px">Спеш.</small></button>
-    <button class="ctrl-circle ctrl-brake" id="brakeBtn"><span>🛑</span><small style="font-size:9px">Стоп</small></button>
+    <button class="ctrl-circle ctrl-rev" id="revBtn"><span>⬇️</span><small style="font-size:9px">Назад</small></button>
+    <button class="ctrl-circle ctrl-brake" id="brakeBtn"><span>🛑</span><small style="font-size:8.5px">Тормоз</small></button>
+    <button class="ctrl-circle ctrl-run ctrl-hidden" id="runBtn"><span>🏃</span><small style="font-size:9px">Бежать</small></button>
     <button class="ctrl-circle ctrl-gas" id="gasBtn"><span>⚡</span><small style="font-size:10px">ГАЗ</small></button>
   </div>
 
   <!-- MAIN SCREEN OVERLAY -->
   <div class="overlay" id="mainMenuOverlay">
     <div class="card">
-      <div class="brand-tag">ALMATY COURIER • REAL ALMATY • v7.1</div>
+      <div class="brand-tag">ALMATY COURIER • REAL ALMATY • v7.2</div>
       <h1>ALMATY COURIER</h1>
       <p class="sub">Полный 3D открытый мир Алматы (Центр, Медеу, Сайран, Орбита): 11 видов транспорта от велосипеда до авто, тюнинг, 30 уровней, сюжет, жильё, 4 сезона, достижения и собственная логистическая компания!</p>
 
@@ -1328,6 +1343,83 @@
     g.position.set(154, 0, 154); scene.add(g);
   })();
 
+  // ==================== 3D ROAD DIRECTION SIGNS & BUILDING ADDRESS PLAQUES ====================
+  function makeRoadDirectionSign(lines) {
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 224;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#0369a1'; ctx.fillRect(0, 0, 512, 224);
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 10; ctx.strokeRect(8, 8, 496, 208);
+    ctx.fillStyle = '#ffffff'; ctx.font = 'bold 34px system-ui, sans-serif';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    lines.forEach((ln, idx) => {
+      ctx.fillText(ln, 30, 52 + idx * 60);
+    });
+    const tex = new THREE.CanvasTexture(cv);
+    return new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
+  }
+
+  function makeAddressPlaque(street, num) {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 112;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#0c4a6e'; ctx.fillRect(0, 0, 256, 112);
+    ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 6; ctx.strokeRect(5, 5, 246, 102);
+    ctx.fillStyle = '#bae6fd'; ctx.font = 'bold 22px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(street, 128, 36);
+    ctx.fillStyle = '#ffffff'; ctx.font = 'bold 42px system-ui, sans-serif';
+    ctx.fillText(num, 128, 78);
+    const tex = new THREE.CanvasTexture(cv);
+    return new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
+  }
+
+  // Place blue highway direction signs at major Almaty intersections
+  const ROAD_DIR_SIGNS = [
+    { x: 49, z: 24, rot: 0, lines: ['⬆️ пр. Абая', '⬅️ пр. Достык', '➡️ пр. Назарбаева'] },
+    { x: -31, z: 24, rot: 0, lines: ['⬆️ пр. Абая (Цирк)', '⬅️ пр. Абылай хана', '➡️ ул. Байтурсынова'] },
+    { x: 111, z: 54, rot: Math.PI, lines: ['⬆️ пр. Достык', '⬅️ Dostyk Plaza', '➡️ пр. Абая'] },
+    { x: 49, z: 104, rot: 0, lines: ['⬆️ пр. Аль-Фараби', '⬅️ Esentai Tower', '➡️ MEGA Alma-Ata'] },
+    { x: -31, z: -56, rot: 0, lines: ['⬆️ ул. Толе би', '⬅️ пр. Абылай хана', '➡️ Арбат / Жибек Жолы'] },
+    { x: 111, z: -26, rot: Math.PI / 2, lines: ['⬆️ ул. Жибек Жолы', '⬅️ пр. Достык', '➡️ Центр Алматы'] }
+  ];
+  ROAD_DIR_SIGNS.forEach(ds => {
+    const g = new THREE.Group();
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 6.2, 8), new THREE.MeshStandardMaterial({ color: 0x94a3b8 }));
+    pole.position.y = 3.1; g.add(pole);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.45, 0.16), makeRoadDirectionSign(ds.lines));
+    board.position.y = 5.4; g.add(board);
+    g.position.set(ds.x, 0, ds.z);
+    g.rotation.y = ds.rot;
+    scene.add(g);
+  });
+
+  // Place authentic small blue-and-white Almaty building address plaques along streets!
+  const HOUSE_PLAQUES = [
+    { x: 52, z: 31.5, rot: 0, st: 'пр. Абая', num: '36/1' },
+    { x: 18, z: 31.5, rot: 0, st: 'пр. Абая', num: '44' },
+    { x: -24, z: 31.5, rot: 0, st: 'пр. Абая', num: '103' },
+    { x: -64, z: 31.5, rot: 0, st: 'пр. Абая', num: '115Б' },
+    { x: 111.5, z: 18, rot: -Math.PI / 2, st: 'пр. Достык', num: '52/2' },
+    { x: 111.5, z: 76, rot: -Math.PI / 2, st: 'пр. Достык', num: '111' },
+    { x: 31.5, z: -18, rot: -Math.PI / 2, st: 'пр. Назарбаева', num: '120' },
+    { x: 31.5, z: 68, rot: -Math.PI / 2, st: 'пр. Назарбаева', num: '223' },
+    { x: -16, z: 111.5, rot: Math.PI, st: 'пр. Аль-Фараби', num: '77/8' },
+    { x: -84, z: 111.5, rot: Math.PI, st: 'пр. Аль-Фараби', num: '140А' },
+    { x: 14, z: -48.5, rot: Math.PI, st: 'ул. Толе би', num: '54Б' },
+    { x: -58, z: -48.5, rot: Math.PI, st: 'ул. Толе би', num: '96/1' },
+    { x: 24, z: -111.5, rot: 0, st: 'ул. Жибек Жолы', num: '48' },
+    { x: -54, z: -111.5, rot: 0, st: 'ул. Жибек Жолы', num: '115' }
+  ];
+  HOUSE_PLAQUES.forEach(hp => {
+    const g = new THREE.Group();
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.2, 0.18), new THREE.MeshStandardMaterial({ color: 0x475569 }));
+    post.position.y = 1.6; g.add(post);
+    const plaque = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.92, 0.1), makeAddressPlaque(hp.st, hp.num));
+    plaque.position.y = 2.95; g.add(plaque);
+    g.position.set(hp.x, 0, hp.z);
+    g.rotation.y = hp.rot;
+    scene.add(g);
+  });
+
   // Glowing 3D Beacon over Parked Vehicle when walking on foot (so you NEVER lose your car!)
   const bikeBeacon = new THREE.Mesh(
     new THREE.CylinderGeometry(0.65, 1.1, 28, 12, 1, true),
@@ -1710,7 +1802,7 @@
   let availableOrders = [];
   let currentPhoneTab = 'orders';
 
-  const keys = { up: false, down: false, left: false, right: false, gas: false, brake: false };
+  const keys = { up: false, down: false, left: false, right: false, gas: false, brake: false, rev: false, run: false };
   const joy = { active: false, x: 0, y: 0 };
 
   let toastT = null;
@@ -1800,7 +1892,10 @@
       footMesh.visible = true;
       document.getElementById('vMode').textContent = '🚶 Пешком';
       document.getElementById('mountBtn').innerHTML = '<span>🚲</span><small style="font-size:9px">Сесть</small>';
-      showToast('Ты спешился! Можешь ходить пешком');
+      document.getElementById('gasBtn').innerHTML = '<span>🚶</span><small style="font-size:10px">Идти</small>';
+      document.getElementById('brakeBtn').classList.add('ctrl-hidden');
+      document.getElementById('runBtn').classList.remove('ctrl-hidden');
+      showToast('Ты спешился! Кнопки «Идти» и «Бежать» активны.');
     } else {
       if (Math.hypot(player.x - bikePos.x, player.z - bikePos.z) > 6.5) {
         showToast('Подойди ближе к своему транспорту!');
@@ -1812,6 +1907,10 @@
       footMesh.visible = false;
       document.getElementById('vMode').textContent = `${getVehicle().icon} На транспорте`;
       document.getElementById('mountBtn').innerHTML = '<span>🚶</span><small style="font-size:9px">Спеш.</small>';
+      document.getElementById('gasBtn').innerHTML = '<span>⚡</span><small style="font-size:10px">ГАЗ</small>';
+      document.getElementById('brakeBtn').classList.remove('ctrl-hidden');
+      document.getElementById('runBtn').classList.add('ctrl-hidden');
+      keys.run = false;
       showToast(`Сел на ${getVehicle().name}`);
     }
     haptic('light');
@@ -2679,13 +2778,19 @@
 
     const v = getVehicle();
     let steer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
-    let throt = (keys.up || keys.gas ? 1 : 0) - (keys.down || keys.brake ? 1 : 0);
-    if (joy.active) { steer = -joy.x; if (!keys.gas && !keys.brake) throt = -joy.y; }
+    const isRunning = !onBike && keys.run && state.energy > 6;
+    const isWalkingFwd = !onBike && (keys.gas || keys.up);
+    const isBraking = onBike && keys.brake;
+    const isReversing = keys.rev || keys.down;
+    let throt = (onBike ? ((keys.up || keys.gas) ? 1 : 0) : ((isRunning || isWalkingFwd) ? 1 : 0)) - (isReversing ? 1 : 0);
+    if (joy.active) { steer = -joy.x; if (!keys.gas && !keys.brake && !keys.rev && !keys.run) throt = -joy.y; }
 
     const isBroken = onBike && (state.vehicleDurability <= 0);
     const isOutOfFuel = onBike && v.id !== 'city_bike' && ((state.fuel ?? 100) <= 0);
     const energyFactor = (state.energy <= 10) ? 0.52 : 1.0;
-    const maxSp = (isBroken || isOutOfFuel) ? 0 : (onBike ? (v.maxSp * (1 + ((state.engineLvl || 1) - 1) * 0.08)) : 8.5) * energyFactor;
+    const footMaxSp = isRunning ? 13.2 : 6.8;
+    const maxSp = (isBroken || isOutOfFuel) ? 0 : (onBike ? (v.maxSp * (1 + ((state.engineLvl || 1) - 1) * 0.08)) : footMaxSp) * energyFactor;
+    if (isRunning && Math.abs(player.speed) > 2) state.energy = Math.max(0, state.energy - dt * 0.65);
     if ((isBroken || isOutOfFuel) && throt > 0.2 && !window._stallWarnLock) {
       window._stallWarnLock = true;
       showToast(isBroken ? '💥 Транспорт сломан! Нажми 🚶 Спеш. чтобы идти пешком или почини в Гараже / на СТО!' : '⛽ Кончилось топливо/заряд! Нажми 🚶 Спеш. или заправься на АЗС / в Гараже!');
@@ -2723,9 +2828,20 @@
     const acc = onBike ? v.accel : 22;
     const grip = state.rain ? 0.72 : 1.0;
 
-    if (throt > 0.08) player.speed = Math.min(maxSp, player.speed + acc * throt * dt);
-    else if (throt < -0.08) player.speed = Math.max(-6, player.speed - 44 * grip * Math.abs(throt) * dt);
-    else { player.speed *= Math.max(0, 1 - dt * 3.4); if (Math.abs(player.speed) < 0.15) player.speed = 0; }
+    if (isBraking) {
+      // Dedicated Brake ONLY slows down to a full stop (0), never reverses!
+      const decel = 52 * grip * dt;
+      if (player.speed > 0) player.speed = Math.max(0, player.speed - decel);
+      else if (player.speed < 0) player.speed = Math.min(0, player.speed + decel);
+    } else if (throt > 0.08) {
+      player.speed = Math.min(maxSp, player.speed + acc * throt * dt);
+    } else if (throt < -0.08) {
+      const revMax = onBike ? -7.5 : -4.5;
+      player.speed = Math.max(revMax, player.speed - (onBike ? 26 : 18) * Math.abs(throt) * dt);
+    } else {
+      player.speed *= Math.max(0, 1 - dt * 3.6);
+      if (Math.abs(player.speed) < 0.15) player.speed = 0;
+    }
 
     // Smooth, speed-sensitive steering + gentle straight-avenue lane alignment!
     player.steerSmooth = (player.steerSmooth || 0) + (steer - (player.steerSmooth || 0)) * Math.min(1, dt * 8.5);
@@ -2843,7 +2959,7 @@
     } else {
       footMesh.position.set(player.x, 0, player.z);
       footMesh.rotation.y = player.angle;
-      const walkSwing = Math.abs(player.speed) > 0.4 ? Math.sin(performance.now() * 0.014) * 0.45 : 0;
+      const walkSwing = Math.abs(player.speed) > 0.4 ? Math.sin(performance.now() * (isRunning ? 0.024 : 0.014)) * (isRunning ? 0.72 : 0.45) : 0;
       if (footLegL) footLegL.rotation.x = walkSwing;
       if (footLegR) footLegR.rotation.x = -walkSwing;
       const distToBike = Math.round(Math.hypot(player.x - bikePos.x, player.z - bikePos.z));
@@ -3101,7 +3217,7 @@
     el.addEventListener('pointercancel', u); el.addEventListener('lostpointercapture', u);
   }
   bindHold('steerLeftBtn', 'left'); bindHold('steerRightBtn', 'right');
-  bindHold('gasBtn', 'gas'); bindHold('brakeBtn', 'brake');
+  bindHold('gasBtn', 'gas'); bindHold('brakeBtn', 'brake'); bindHold('revBtn', 'rev'); bindHold('runBtn', 'run');
   document.getElementById('mountBtn').addEventListener('click', toggleMount);
   function triggerContextAction() { const pb = document.getElementById('actionPrompt'); if (pb.classList.contains('show') && pb.dataset.mode === 'atm') openAtmModal(); else if (pb.classList.contains('show') && pb.dataset.mode === 'sto') openStoModal(STO_SPOTS.find(s => s.name === pb.dataset.sto)); else handleAction(); }
   document.getElementById('actionPrompt').addEventListener('click', triggerContextAction);
