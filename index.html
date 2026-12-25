@@ -379,6 +379,24 @@
       border-color: rgba(148, 163, 184, 0.55) !important;
     }
     .ctrl-hidden { display: none !important; }
+    .nav-cue-bar {
+      position: absolute; bottom: 256px; left: 50%; transform: translateX(-50%) scale(0.92);
+      background: rgba(3, 105, 161, 0.95); border: 1.5px solid #38bdf8; color: #ffffff;
+      padding: 7px 14px; border-radius: 14px; font-size: 13px; font-weight: 900;
+      display: flex; align-items: center; gap: 8px; z-index: 25;
+      opacity: 0; pointer-events: none; transition: all 0.2s ease;
+      box-shadow: 0 10px 24px rgba(2, 132, 199, 0.5); white-space: nowrap; max-width: 90vw;
+    }
+    .nav-cue-bar.show { opacity: 1; transform: translateX(-50%) scale(1); }
+    .hud-right { gap: 6px; max-width: 170px; }
+    .icon-bar { display: grid !important; grid-template-columns: repeat(3, 38px); gap: 5px; }
+    .ico-btn { width: 38px !important; height: 38px !important; border-radius: 11px !important; font-size: 16px !important; }
+    .vitals-pill { gap: 5px !important; padding: 4px 7px !important; font-size: 10px !important; white-space: nowrap; }
+    .hud-center { top: 132px !important; }
+    .speed-ring {
+      bottom: max(164px, calc(env(safe-area-inset-bottom) + 158px)) !important;
+      right: 14px !important; width: 62px !important; height: 62px !important;
+    }
 </style>
 </head>
 <body>
@@ -440,6 +458,7 @@
   <div class="npc-shout" id="npcShout"></div>
   <div class="sergek-flash" id="sergekFlash"></div>
   <div class="hunger-alert" id="hungerAlert"><span id="hungerAlertTxt">🍔 Ты голоден! Покушай, иначе энергия сядет!</span><button class="hunger-eat-btn" id="quickEatBtn">🌯 Поесть (600 ₸)</button></div>
+  <div class="nav-cue-bar" id="navCueBar"><span id="navCueIco">🧭</span><span id="navCueTxt">Маршрут построен</span></div>
   <div class="toast" id="toast"></div>
 
   <!-- TOUCH CONTROLS -->
@@ -459,7 +478,7 @@
   <!-- MAIN SCREEN OVERLAY -->
   <div class="overlay" id="mainMenuOverlay">
     <div class="card">
-      <div class="brand-tag">ALMATY COURIER • REAL ALMATY • v7.2</div>
+      <div class="brand-tag">ALMATY COURIER • REAL ALMATY • v7.4</div>
       <h1>ALMATY COURIER</h1>
       <p class="sub">Полный 3D открытый мир Алматы (Центр, Медеу, Сайран, Орбита): 11 видов транспорта от велосипеда до авто, тюнинг, 30 уровней, сюжет, жильё, 4 сезона, достижения и собственная логистическая компания!</p>
 
@@ -1429,23 +1448,89 @@
   bikeBeacon.visible = false;
   scene.add(bikeBeacon);
 
-  // ==================== YANDEX-STYLE RUSSIAN VOICE NAVIGATOR ====================
+  // ==================== YANDEX-STYLE RUSSIAN VOICE + VISUAL NAVIGATOR ====================
   let navVoiceOn = true;
   let lastNavSpeakTs = 0;
   let lastNavCue = '';
-  function speakNav(text, force) {
-    if (!navVoiceOn || !('speechSynthesis' in window)) return;
-    const now = performance.now();
-    if (!force && now - lastNavSpeakTs < 7500) return;
-    lastNavSpeakTs = now;
+  let cachedRuVoice = null;
+  let navBarTimer = null;
+
+  function loadRuVoice() {
+    if (!('speechSynthesis' in window)) return null;
     try {
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'ru-RU';
-      u.rate = 1.06;
-      u.pitch = 1.04;
-      window.speechSynthesis.speak(u);
+      const vs = window.speechSynthesis.getVoices() || [];
+      cachedRuVoice = vs.find(v => v.lang && v.lang.toLowerCase().startsWith('ru')) || null;
     } catch (e) {}
+    return cachedRuVoice;
+  }
+  if ('speechSynthesis' in window) {
+    loadRuVoice();
+    try { window.speechSynthesis.onvoiceschanged = loadRuVoice; } catch (e) {}
+  }
+
+  function playNavChime() {
+    try {
+      ensureAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      [660, 880].forEach((freq, i) => {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(freq, now + i * 0.08);
+        g.gain.setValueAtTime(0.001, now + i * 0.08);
+        g.gain.exponentialRampToValueAtTime(0.11, now + i * 0.08 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.14);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(now + i * 0.08); o.stop(now + i * 0.08 + 0.15);
+      });
+    } catch (e) {}
+  }
+
+  function speakNav(text, force) {
+    if (!navVoiceOn) return;
+    const now = performance.now();
+    if (!force && now - lastNavSpeakTs < 6500) return;
+    lastNavSpeakTs = now;
+
+    // 1. Always show crisp visual Yandex turn cue + pleasant GPS chime (works 100% in Telegram Android WebView!)
+    let ico = '🧭';
+    if (text.includes('налево')) ico = '⬅️';
+    else if (text.includes('направо')) ico = '➡️';
+    else if (text.includes('Развернитесь')) ico = '🔄';
+    else if (text.includes('на месте')) ico = '📍';
+    else if (text.includes('секунд') || text.includes('опаздываете')) ico = '⏱️';
+    const bar = document.getElementById('navCueBar');
+    if (bar) {
+      document.getElementById('navCueIco').textContent = ico;
+      document.getElementById('navCueTxt').textContent = text;
+      bar.classList.add('show');
+      clearTimeout(navBarTimer);
+      navBarTimer = setTimeout(() => bar.classList.remove('show'), 3600);
+    }
+    playNavChime();
+
+    // 2. Speak Russian voice via Web Speech API (fixing Chromium Android cancel()+speak() silent drop bug!)
+    if ('speechSynthesis' in window) {
+      try {
+        const ruV = cachedRuVoice || loadRuVoice();
+        const doSpeak = () => {
+          try {
+            const u = new SpeechSynthesisUtterance(text);
+            u.lang = 'ru-RU';
+            if (ruV) u.voice = ruV;
+            u.volume = 1.0;
+            u.rate = 1.05;
+            u.pitch = 1.02;
+            window.speechSynthesis.speak(u);
+          } catch (e) {}
+        };
+        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+          window.speechSynthesis.cancel();
+          setTimeout(doSpeak, 90);
+        } else {
+          doSpeak();
+        }
+      } catch (e) {}
+    }
   }
   document.getElementById('navVoiceBtn').addEventListener('click', () => {
     navVoiceOn = !navVoiceOn;
