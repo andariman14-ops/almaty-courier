@@ -328,6 +328,44 @@
       background: #facc15; color: #0f172a; border: 0; border-radius: 8px;
       padding: 4px 8px; font-size: 11px; font-weight: 900; cursor: pointer; white-space: nowrap;
     }
+    .street-sign-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(56, 189, 248, 0.55);
+      border-radius: 10px; padding: 3px 8px; font-size: 10px; font-weight: 800;
+      color: #e0f2fe; max-width: 175px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    }
+    .bike-find-pill {
+      display: none; align-items: center; gap: 5px; margin-top: 4px;
+      background: rgba(124, 45, 18, 0.94); border: 1px solid #fb923c;
+      border-radius: 10px; padding: 4px 8px; font-size: 10.5px; font-weight: 800;
+      color: #ffedd5; pointer-events: auto; cursor: pointer;
+    }
+    .bike-find-pill.show { display: inline-flex; }
+    .chat-reply-btn {
+      display: none; margin-top: 7px; width: 100%; padding: 6px 10px;
+      border-radius: 10px; border: 1px solid #a3e635; background: rgba(163,230,53,0.18);
+      color: #ecfccb; font-size: 11.5px; font-weight: 800; cursor: pointer; pointer-events: auto;
+    }
+    .chat-reply-btn.show { display: block; }
+    .steer-wrap {
+      position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); left: 14px;
+      display: flex; gap: 12px; align-items: center; z-index: 16; pointer-events: auto;
+    }
+    .steer-btn {
+      width: 66px; height: 66px; border-radius: 20px;
+      border: 1.8px solid rgba(163, 230, 53, 0.55);
+      background: rgba(15, 23, 42, 0.84); backdrop-filter: blur(10px);
+      color: #f8fafc; font-size: 26px; font-weight: 900;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.48);
+      user-select: none; -webkit-user-select: none; touch-action: none; cursor: pointer;
+      transition: transform 0.08s, background 0.08s, border-color 0.08s;
+    }
+    .steer-btn.active, .steer-btn:active {
+      transform: scale(0.92); background: rgba(163, 230, 53, 0.28); border-color: #a3e635; color: #a3e635;
+    }
+    .joy-wrap.hidden-ctrl, .steer-wrap.hidden-ctrl { display: none !important; }
 </style>
 </head>
 <body>
@@ -346,12 +384,15 @@
         <canvas id="minimapCanvas" width="118" height="118"></canvas>
         <div class="mm-street" id="mmStreet">пр. Абая • Центр</div>
       </div>
+      <div class="street-sign-pill" id="streetSignPill">📍 пр. Абая × пр. Достык</div>
+      <button class="bike-find-pill" id="bikeFindPill" title="Показать транспорт на карте">🚗 Транспорт: 0 м</button>
     </div>
 
     <div class="hud-right">
       <div class="icon-bar">
         <button class="ico-btn lime" id="phoneBtn" title="Смартфон курьера">📱</button>
         <button class="ico-btn lime" id="chatQuickBtn" title="Чат и знакомства">💬<span class="chat-badge hidden" id="hudChatBadge">0</span></button>
+        <button class="ico-btn lime" id="navVoiceBtn" title="Голосовой навигатор">🔊</button>
         <button class="ico-btn" id="camBtn" title="Камера">🎥</button>
         <button class="ico-btn" id="settingsQuickBtn" title="Настройки и графика">⚙️</button>
         <button class="ico-btn" id="homeBtn" title="Главное меню">🏠</button>
@@ -382,14 +423,18 @@
   </div>
 
   <button class="action-prompt" id="actionPrompt">📦 Забрать заказ (E)</button>
-  <div class="chat-bubble" id="chatBubble"><div class="chat-sender" id="chatSender">💬 Клиент</div><div id="chatText"></div></div>
+  <div class="chat-bubble" id="chatBubble"><div class="chat-sender" id="chatSender">💬 Клиент</div><div id="chatText"></div><button class="chat-reply-btn" id="chatReplyBtn">💬 Ответить: «Уже на подлёте, 1 минута!»</button></div>
   <div class="npc-shout" id="npcShout"></div>
   <div class="sergek-flash" id="sergekFlash"></div>
   <div class="hunger-alert" id="hungerAlert"><span id="hungerAlertTxt">🍔 Ты голоден! Покушай, иначе энергия сядет!</span><button class="hunger-eat-btn" id="quickEatBtn">🌯 Поесть (600 ₸)</button></div>
   <div class="toast" id="toast"></div>
 
   <!-- TOUCH CONTROLS -->
-  <div class="joy-wrap" id="joyWrap"><div class="joy-knob" id="joyKnob"></div></div>
+  <div class="steer-wrap" id="steerWrap">
+    <button class="steer-btn" id="steerLeftBtn" aria-label="Влево">◀</button>
+    <button class="steer-btn" id="steerRightBtn" aria-label="Вправо">▶</button>
+  </div>
+  <div class="joy-wrap hidden-ctrl" id="joyWrap"><div class="joy-knob" id="joyKnob"></div></div>
   <div class="right-controls">
     <button class="ctrl-circle" id="mountBtn"><span>🚶</span><small style="font-size:9px">Спеш.</small></button>
     <button class="ctrl-circle ctrl-brake" id="brakeBtn"><span>🛑</span><small style="font-size:9px">Стоп</small></button>
@@ -399,7 +444,7 @@
   <!-- MAIN SCREEN OVERLAY -->
   <div class="overlay" id="mainMenuOverlay">
     <div class="card">
-      <div class="brand-tag">ALMATY COURIER • OPEN WORLD • v6.1</div>
+      <div class="brand-tag">ALMATY COURIER • REAL ALMATY • v7.1</div>
       <h1>ALMATY COURIER</h1>
       <p class="sub">Полный 3D открытый мир Алматы (Центр, Медеу, Сайран, Орбита): 11 видов транспорта от велосипеда до авто, тюнинг, 30 уровней, сюжет, жильё, 4 сезона, достижения и собственная логистическая компания!</p>
 
@@ -717,14 +762,16 @@
   }
 
   let chatTimer = null;
-  function showClientChat(sender, text) {
+  function showClientChat(sender, text, allowReply) {
     document.getElementById('chatSender').textContent = sender;
     document.getElementById('chatText').textContent = text;
+    const rb = document.getElementById('chatReplyBtn');
+    if (rb) rb.classList.toggle('show', !!allowReply);
     const b = document.getElementById('chatBubble');
     b.classList.add('show');
     sfxDing();
     clearTimeout(chatTimer);
-    chatTimer = setTimeout(() => b.classList.remove('show'), 4600);
+    chatTimer = setTimeout(() => { b.classList.remove('show'); if (rb) rb.classList.remove('show'); }, allowReply ? 7000 : 4600);
   }
 
   // Optional Real .glb 3D Model Loader (drop models/courier.glb, models/moped.glb, models/car.glb in GitHub!)
@@ -1128,6 +1175,209 @@
 
 
   // 4 Glowing 3D ATMs (Банкоматы) across Almaty sidewalks!
+  // ==================== 8 ICONIC REAL ALMATY 3D LANDMARKS ====================
+  function makeLandmarkSign(title, bgHex, fgHex) {
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 112;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = bgHex || '#0f172a'; ctx.fillRect(0, 0, 512, 112);
+    ctx.strokeStyle = fgHex || '#facc15'; ctx.lineWidth = 6; ctx.strokeRect(5, 5, 502, 102);
+    ctx.fillStyle = fgHex || '#ffffff'; ctx.font = 'bold 34px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(title, 256, 58);
+    const tex = new THREE.CanvasTexture(cv);
+    return new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
+  }
+
+  const ALMATY_LANDMARKS = [
+    { name: 'Гостиница «Казахстан»', x: 92, z: 12 },
+    { name: 'Дворец Республики', x: 92, z: 68 },
+    { name: 'ТРЦ Dostyk Plaza', x: 146, z: 82 },
+    { name: 'Алматинский Цирк', x: -78, z: 14 },
+    { name: 'Театр им. М. Ауэзова', x: -14, z: 14 },
+    { name: 'Esentai Tower', x: -14, z: 92 },
+    { name: 'ТРЦ MEGA Alma-Ata', x: -88, z: 92 },
+    { name: 'Телебашня Кок-Тобе', x: 154, z: 154 }
+  ];
+
+  // 1) Гостиница «Казахстан» (iconic ribbed cream tower + golden crown on Dostyk / Abay)
+  (function buildHotelKazakhstan() {
+    const g = new THREE.Group();
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(11, 34, 7), new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.5 }));
+    tower.position.y = 17; tower.castShadow = true; g.add(tower);
+    for (let i = -4; i <= 4; i += 2) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.45, 34, 7.3), new THREE.MeshStandardMaterial({ color: 0xcbd5e1 }));
+      rib.position.set(i, 17, 0); g.add(rib);
+    }
+    // Golden Crown on top!
+    const crownBase = new THREE.Mesh(new THREE.CylinderGeometry(5.8, 4.6, 3.2, 12), new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.75, roughness: 0.25 }));
+    crownBase.position.y = 35.6; g.add(crownBase);
+    for (let a = 0; a < 8; a++) {
+      const ang = (a / 8) * Math.PI * 2;
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.9, 2.8, 4), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8, roughness: 0.2 }));
+      spike.position.set(Math.cos(ang) * 4.5, 38.2, Math.sin(ang) * 4.5); g.add(spike);
+    }
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(11, 2.4), makeLandmarkSign('ГОСТИНИЦА КАЗАХСТАН', '#0f172a', '#facc15'));
+    sign.position.set(0, 12, 3.7); g.add(sign);
+    g.position.set(92, 0, 12); scene.add(g);
+    colliders.push({ minX: 86, maxX: 98, minZ: 8, maxZ: 16 });
+  })();
+
+  // 2) Дворец Республики (wide golden wave roof on Dostyk / Abay)
+  (function buildPalaceOfRepublic() {
+    const g = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.BoxGeometry(18, 9, 12), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.55 }));
+    base.position.y = 4.5; g.add(base);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(20, 2.2, 14), new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.5, roughness: 0.35 }));
+    roof.position.y = 10.2; g.add(roof);
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(15, 6), new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.8, roughness: 0.2 }));
+    glass.position.set(0, 4.5, -6.1); glass.rotation.y = Math.PI; g.add(glass);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(13, 2.6), makeLandmarkSign('ДВОРЕЦ РЕСПУБЛИКИ', '#1e293b', '#facc15'));
+    sign.position.set(0, 12.6, -6.2); sign.rotation.y = Math.PI; g.add(sign);
+    g.position.set(92, 0, 68); scene.add(g);
+    colliders.push({ minX: 82, maxX: 102, minZ: 61, maxZ: 75 });
+  })();
+
+  // 3) ТРЦ Dostyk Plaza (modern glass & warm bronze facade)
+  (function buildDostykPlaza() {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(16, 13, 18), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.4, roughness: 0.35 }));
+    body.position.y = 6.5; g.add(body);
+    const atrium = new THREE.Mesh(new THREE.BoxGeometry(16.4, 9, 10), new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: 0.7, roughness: 0.2, transparent: true, opacity: 0.82 }));
+    atrium.position.set(0, 5.5, 0); g.add(atrium);
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(16.6, 1.2, 18.4), new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.6 }));
+    trim.position.y = 13.2; g.add(trim);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(13, 2.8), makeLandmarkSign('DOSTYK PLAZA', '#0f172a', '#fb923c'));
+    sign.position.set(-8.3, 10.5, 0); sign.rotation.y = -Math.PI / 2; g.add(sign);
+    g.position.set(146, 0, 82); scene.add(g);
+    colliders.push({ minX: 137, maxX: 155, minZ: 72, maxZ: 92 });
+  })();
+
+  // 4) Алматинский Цирк (iconic round striped circus dome on Abay!)
+  (function buildAlmatyCircus() {
+    const g = new THREE.Group();
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(9.5, 10.2, 6, 20), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 }));
+    drum.position.y = 3; g.add(drum);
+    const dome = new THREE.Mesh(new THREE.ConeGeometry(10.8, 7.5, 16), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 }));
+    dome.position.y = 9.7; g.add(dome);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(10.2, 0.45, 8, 24), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+    ring.rotation.x = Math.PI / 2; ring.position.y = 6.2; g.add(ring);
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.35, 4.5, 8), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8 }));
+    spire.position.y = 15.2; g.add(spire);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(11, 2.4), makeLandmarkSign('АЛМАТЫ ЦИРК', '#991b1b', '#fef08a'));
+    sign.position.set(0, 7.5, 10.6); g.add(sign);
+    g.position.set(-78, 0, 14); scene.add(g);
+    colliders.push({ minX: -88, maxX: -68, minZ: 4, maxZ: 24 });
+  })();
+
+  // 5) Театр им. Мухтара Ауэзова (monumental white theater with columns on Abay)
+  (function buildAuezovTheater() {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(16, 11, 12), new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.65 }));
+    body.position.y = 5.5; g.add(body);
+    for (let cx = -6; cx <= 6; cx += 2.4) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, 10, 10), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+      col.position.set(cx, 5, 6.4); g.add(col);
+    }
+    const cornice = new THREE.Mesh(new THREE.BoxGeometry(17.5, 1.8, 13.8), new THREE.MeshStandardMaterial({ color: 0xd6d3d1 }));
+    cornice.position.y = 11.4; g.add(cornice);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(13, 2.5), makeLandmarkSign('ТЕАТР М. АУЭЗОВА', '#1c1917', '#fde68a'));
+    sign.position.set(0, 12.8, 7.1); g.add(sign);
+    g.position.set(-14, 0, 14); scene.add(g);
+    colliders.push({ minX: -23, maxX: -5, minZ: 7, maxZ: 21 });
+  })();
+
+  // 6) Esentai Tower (soaring mirrored blue skyscraper on Al-Farabi)
+  (function buildEsentaiTower() {
+    const g = new THREE.Group();
+    const sky = new THREE.Mesh(new THREE.BoxGeometry(11, 44, 11), new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.85, roughness: 0.15 }));
+    sky.position.y = 22; g.add(sky);
+    const podium = new THREE.Mesh(new THREE.BoxGeometry(18, 7, 15), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4 }));
+    podium.position.y = 3.5; g.add(podium);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(12, 2.5), makeLandmarkSign('ESENTAI TOWER', '#0c4a6e', '#e0f2fe'));
+    sign.position.set(0, 10.5, 7.8); g.add(sign);
+    g.position.set(-14, 0, 92); scene.add(g);
+    colliders.push({ minX: -23, maxX: -5, minZ: 84, maxZ: 100 });
+  })();
+
+  // 7) ТРЦ MEGA Alma-Ata (large mall with red accent roof)
+  (function buildMegaMall() {
+    const g = new THREE.Group();
+    const hall = new THREE.Mesh(new THREE.BoxGeometry(20, 10, 14), new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.5 }));
+    hall.position.y = 5; g.add(hall);
+    const redBand = new THREE.Mesh(new THREE.BoxGeometry(20.6, 2.4, 14.6), new THREE.MeshStandardMaterial({ color: 0xe11d48 }));
+    redBand.position.y = 9.2; g.add(redBand);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(13, 2.6), makeLandmarkSign('MEGA ALMA-ATA', '#be123c', '#ffffff'));
+    sign.position.set(0, 11.8, 7.5); g.add(sign);
+    g.position.set(-88, 0, 92); scene.add(g);
+    colliders.push({ minX: -99, maxX: -77, minZ: 84, maxZ: 100 });
+  })();
+
+  // 8) Телебашня Кок-Тобе на зелёном холме (visible across the entire city!)
+  (function buildKokTobeTower() {
+    const g = new THREE.Group();
+    const hill = new THREE.Mesh(new THREE.ConeGeometry(28, 18, 12), new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.9 }));
+    hill.position.y = 9; g.add(hill);
+    const shaft1 = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 2.0, 26, 10), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+    shaft1.position.y = 28; g.add(shaft1);
+    const deck = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 2.8, 3.2, 12), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+    deck.position.y = 42; g.add(deck);
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.8, 22, 8), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+    spire.position.y = 54; g.add(spire);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.7, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff2222 }));
+    tip.position.y = 65.5; g.add(tip);
+    g.position.set(154, 0, 154); scene.add(g);
+  })();
+
+  // Glowing 3D Beacon over Parked Vehicle when walking on foot (so you NEVER lose your car!)
+  const bikeBeacon = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.65, 1.1, 28, 12, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.36, side: THREE.DoubleSide })
+  );
+  bikeBeacon.position.y = 14;
+  bikeBeacon.visible = false;
+  scene.add(bikeBeacon);
+
+  // ==================== YANDEX-STYLE RUSSIAN VOICE NAVIGATOR ====================
+  let navVoiceOn = true;
+  let lastNavSpeakTs = 0;
+  let lastNavCue = '';
+  function speakNav(text, force) {
+    if (!navVoiceOn || !('speechSynthesis' in window)) return;
+    const now = performance.now();
+    if (!force && now - lastNavSpeakTs < 7500) return;
+    lastNavSpeakTs = now;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'ru-RU';
+      u.rate = 1.06;
+      u.pitch = 1.04;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  document.getElementById('navVoiceBtn').addEventListener('click', () => {
+    navVoiceOn = !navVoiceOn;
+    const btn = document.getElementById('navVoiceBtn');
+    btn.textContent = navVoiceOn ? '🔊' : '🔇';
+    btn.classList.toggle('lime', navVoiceOn);
+    if (navVoiceOn) { speakNav('Голосовой навигатор включён', true); showToast('🔊 Голосовой навигатор включён'); }
+    else { try { window.speechSynthesis.cancel(); } catch (e) {} showToast('🔇 Голосовой навигатор выключен'); }
+  });
+
+  document.getElementById('bikeFindPill').addEventListener('click', () => {
+    const db = Math.round(Math.hypot(player.x - bikePos.x, player.z - bikePos.z));
+    showToast(`🚗 Твой транспорт в ${db} м — иди по оранжевой линии на карте и оранжевому лучу!`);
+    speakNav(`Ваш транспорт в ${db} метрах. Следуйте к оранжевому маяку.`, true);
+  });
+
+  document.getElementById('chatReplyBtn').addEventListener('click', () => {
+    if (activeOrder) activeOrder.repliedPolite = true;
+    document.getElementById('chatReplyBtn').classList.remove('show');
+    document.getElementById('chatBubble').classList.remove('show');
+    sfxDing();
+    showToast('💬 Вы ответили клиенту: «Уже на подлёте, 1 минута!» (+0.5★ к лояльности)');
+  });
+
   const ATMS = [
     { name: 'Банкомат (Достык / Абая)', x: 49, z: 31 },
     { name: 'Банкомат (Арбат / Жибек Жолы)', x: 31, z: -111 },
@@ -1530,6 +1780,7 @@
     document.getElementById('mainMenuOverlay').classList.add('hidden');
     mode = 'play';
     showToast(`Заказ принят! Едь к оранжевому маяку: ${ord.p.name}`);
+    speakNav(`Маршрут построен. Едем за заказом, осталось ${ord.timeLimit} секунд.`, true);
     const pickupMsgs = [
       `Бауырым, заказ қазір пісіп жатыр! ${ord.p.name} жаққа тездетіп келші.`,
       `Салем! Заказ уже на выдаче в ${ord.p.name}, забирай пока горячий!`
@@ -1579,6 +1830,7 @@
       clientNpc.position.set(activeOrder.d.x + 2.5, 0, activeOrder.d.z + 2.5);
       clientNpc.visible = true;
       showToast(`Заказ в сумке! Вези клиенту: ${activeOrder.d.name}`);
+      speakNav(`Заказ получен. Везём клиенту, осталось ${Math.ceil(activeOrder.timeLeft)} секунд.`, true);
       const cMsg = activeOrder.d.barrier
         ? 'Бауырым, шлагбаум жабық! Мопедті қойып, жаяу кіріп кетші (кнопка 🚶), +300 ₸ шәйпұл беремін!'
         : 'Брат, донер ещё горячий? Жду возле входа, не опоздай!';
@@ -1613,6 +1865,7 @@
     if (wokeBaby) stars -= 2.5;
     if (intact < 70) stars -= 1.0;
     if (temp < 55) stars -= 0.5;
+    if (activeOrder.repliedPolite) stars += 0.5;
     stars = Math.max(1.0, Math.min(5.0, Math.round(stars * 2) / 2));
 
     let tip = 0;
@@ -2474,13 +2727,26 @@
     else if (throt < -0.08) player.speed = Math.max(-6, player.speed - 44 * grip * Math.abs(throt) * dt);
     else { player.speed *= Math.max(0, 1 - dt * 3.4); if (Math.abs(player.speed) < 0.15) player.speed = 0; }
 
+    // Smooth, speed-sensitive steering + gentle straight-avenue lane alignment!
+    player.steerSmooth = (player.steerSmooth || 0) + (steer - (player.steerSmooth || 0)) * Math.min(1, dt * 8.5);
+    if (Math.abs(player.steerSmooth) < 0.01 && steer === 0) player.steerSmooth = 0;
+
     if (Math.abs(player.speed) > 0.3 || !onBike) {
-      const turnRate = onBike ? v.turn : 3.6;
-      player.angle += steer * turnRate * dt * (player.speed >= -0.1 ? 1 : -1);
+      const speedDamp = onBike ? (1 / (1 + Math.abs(player.speed) * 0.026)) : 1.0;
+      const turnRate = (onBike ? v.turn * 0.88 : 3.4) * speedDamp;
+      player.angle += player.steerSmooth * turnRate * dt * (player.speed >= -0.1 ? 1 : -1);
+    }
+    // Gently keep straight along Almaty's cardinal avenues when no steering input is held!
+    if (onBike && steer === 0 && Math.abs(player.speed) > 2.5) {
+      const snapAxis = Math.round(player.angle / (Math.PI / 2)) * (Math.PI / 2);
+      const angErr = snapAxis - player.angle;
+      if (Math.abs(angErr) < 0.22) {
+        player.angle += angErr * Math.min(1, dt * 3.8);
+      }
     }
 
     // Dynamic bike lean (roll) in turns just like reference screenshots!
-    const targetRoll = onBike ? (-steer * Math.min(1, Math.abs(player.speed) / 14) * 0.28) : 0;
+    const targetRoll = onBike ? (-player.steerSmooth * Math.min(1, Math.abs(player.speed) / 14) * 0.26) : 0;
     player.roll += (targetRoll - player.roll) * Math.min(1, dt * 10);
 
     const nx = Math.max(-WORLD_HALF + 4, Math.min(WORLD_HALF - 4, player.x - Math.sin(player.angle) * player.speed * dt));
@@ -2572,13 +2838,44 @@
       bikePos.x = player.x; bikePos.z = player.z; bikePos.angle = player.angle;
       bikeMesh.position.set(player.x, 0, player.z);
       bikeMesh.rotation.set(0, player.angle, player.roll);
+      bikeBeacon.visible = false;
+      document.getElementById('bikeFindPill').classList.remove('show');
     } else {
       footMesh.position.set(player.x, 0, player.z);
       footMesh.rotation.y = player.angle;
       const walkSwing = Math.abs(player.speed) > 0.4 ? Math.sin(performance.now() * 0.014) * 0.45 : 0;
       if (footLegL) footLegL.rotation.x = walkSwing;
       if (footLegR) footLegR.rotation.x = -walkSwing;
+      const distToBike = Math.round(Math.hypot(player.x - bikePos.x, player.z - bikePos.z));
+      bikeBeacon.visible = distToBike > 8;
+      bikeBeacon.position.set(bikePos.x, 14, bikePos.z);
+      bikeBeacon.rotation.y += dt * 1.8;
+      const bp = document.getElementById('bikeFindPill');
+      if (distToBike > 10) {
+        bp.textContent = `🚗 Мой транспорт: ${distToBike} м`;
+        bp.classList.add('show');
+      } else {
+        bp.classList.remove('show');
+      }
     }
+
+    // Dynamic Almaty Street & Intersection Sign + Nearest Landmark!
+    let bestEwIdx = 0, bestEwD = 999, bestNsIdx = 0, bestNsD = 999;
+    ROAD_COORDS.forEach((rc, i) => {
+      const dz = Math.abs(player.z - rc); if (dz < bestEwD) { bestEwD = dz; bestEwIdx = i; }
+      const dx = Math.abs(player.x - rc); if (dx < bestNsD) { bestNsD = dx; bestNsIdx = i; }
+    });
+    let nearLm = null;
+    for (const lm of ALMATY_LANDMARKS) {
+      if (Math.hypot(player.x - lm.x, player.z - lm.z) < 34) { nearLm = lm.name; break; }
+    }
+    const streetTxt = nearLm
+      ? `🏛️ ${nearLm}`
+      : ((bestEwD < 18 && bestNsD < 18)
+          ? `📍 ${EW_STREETS[bestEwIdx]} × ${NS_STREETS[bestNsIdx]}`
+          : `📍 ${bestEwD <= bestNsD ? EW_STREETS[bestEwIdx] : NS_STREETS[bestNsIdx]}`);
+    document.getElementById('streetSignPill').textContent = streetTxt;
+    document.getElementById('mmStreet').textContent = nearLm ? nearLm : (bestEwD <= bestNsD ? EW_STREETS[bestEwIdx] : NS_STREETS[bestNsIdx]);
 
     // Active Order Distance, Late Penalty (-15 ₸/sec), & ATM Proximity Action Prompt
     const promptBtn = document.getElementById('actionPrompt');
@@ -2617,6 +2914,43 @@
       document.getElementById('obSub').textContent = lateSec > 0
         ? `⚠️ Опоздание ${lateSec}с (-${latePen} ₸) • 🌡️${fTemp}%`
         : `${activeOrder.pay} ₸ • ⏱${Math.ceil(activeOrder.timeLeft)}с • 🌡️${fTemp}% 📦${fInt}%`;
+
+      // Yandex-style turn-by-turn Voice Navigator cues
+      if (d > 22 && Math.abs(player.speed) > 2.5) {
+        const toTgtAng = Math.atan2(-(tgt.x - player.x), -(tgt.z - player.z));
+        let diff = toTgtAng - player.angle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        let cue = '';
+        if (Math.abs(diff) > 2.35) cue = 'Развернитесь';
+        else if (diff > 0.65) cue = 'Поверните налево';
+        else if (diff < -0.65) cue = 'Поверните направо';
+        if (cue && cue !== lastNavCue) { lastNavCue = cue; speakNav(cue, false); }
+      } else if (d <= 22 && d > 10 && lastNavCue !== 'arriving') {
+        lastNavCue = 'arriving';
+        speakNav('Вы почти на месте', false);
+      }
+      if (activeOrder.timeLeft > 0 && activeOrder.timeLeft < 16 && !activeOrder.navTimeWarned) {
+        activeOrder.navTimeWarned = true;
+        speakNav('Осталось пятнадцать секунд, поторопитесь', true);
+      }
+
+      // Live Client Chat Messages while delivering (especially when late!)
+      if (activeOrder.stage === 'deliver') {
+        if (!activeOrder.midPingSent && activeOrder.timeLeft < activeOrder.timeLimit * 0.45 && lateSec === 0) {
+          activeOrder.midPingSent = true;
+          showClientChat('💬 Клиент пишет...', 'Брат, ты где едешь? Уже очень голодный, жду!', true);
+        }
+        if (lateSec >= 4 && !activeOrder.latePing1) {
+          activeOrder.latePing1 = true;
+          showClientChat('😠 Клиент пишет...', 'Алло, ты что там опаздываешь?! На карте стоишь? Еда остынет!', true);
+          speakNav('Внимание, вы опаздываете. Клиент написал сообщение.', true);
+        }
+        if (lateSec >= 16 && !activeOrder.latePing2) {
+          activeOrder.latePing2 = true;
+          showClientChat('🤬 Клиент злится!', 'Сколько можно ждать?! Если скоро не будешь, поставлю 1 звезду и урежу оплату!', true);
+        }
+      }
 
       if (d < 9.5) {
         promptBtn.dataset.mode = 'order';
@@ -2707,6 +3041,33 @@
       mmCtx.fillStyle = activeOrder.stage === 'pickup' ? '#f97316' : '#a3e635';
       mmCtx.beginPath(); mmCtx.arc(toM(t.x), toM(t.z), 5, 0, Math.PI * 2); mmCtx.fill();
     }
+    // Draw iconic Almaty landmarks (subtle gold diamonds)
+    mmCtx.fillStyle = 'rgba(250, 204, 21, 0.75)';
+    ALMATY_LANDMARKS.forEach(lm => {
+      const lx = toM(lm.x), lz = toM(lm.z);
+      mmCtx.fillRect(lx - 2, lz - 2, 4, 4);
+    });
+    // Draw parked vehicle orange finder line & marker when on foot!
+    if (!onBike) {
+      const bx = toM(bikePos.x), bz = toM(bikePos.z);
+      mmCtx.save();
+      mmCtx.strokeStyle = '#fb923c';
+      mmCtx.lineWidth = 2;
+      mmCtx.setLineDash([3, 3]);
+      mmCtx.beginPath();
+      mmCtx.moveTo(toM(player.x), toM(player.z));
+      mmCtx.lineTo(bx, bz);
+      mmCtx.stroke();
+      mmCtx.setLineDash([]);
+      mmCtx.fillStyle = '#f97316';
+      mmCtx.beginPath();
+      mmCtx.arc(bx, bz, 4.5, 0, Math.PI * 2);
+      mmCtx.fill();
+      mmCtx.strokeStyle = '#fff';
+      mmCtx.lineWidth = 1.2;
+      mmCtx.stroke();
+      mmCtx.restore();
+    }
     const px = toM(player.x), pz = toM(player.z);
     mmCtx.save(); mmCtx.translate(px, pz); mmCtx.rotate(-player.angle);
     mmCtx.fillStyle = '#38bdf8';
@@ -2725,17 +3086,21 @@
     joy.x = dx / maxR; joy.y = dy / maxR;
     joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
   }
-  joyWrap.addEventListener('pointerdown', (e) => { e.preventDefault(); ensureAudio(); joy.active = true; setJoy(e.clientX, e.clientY); });
-  window.addEventListener('pointermove', (e) => { if (joy.active) setJoy(e.clientX, e.clientY); });
-  window.addEventListener('pointerup', () => { joy.active = false; joy.x = 0; joy.y = 0; joyKnob.style.transform = 'translate(0,0)'; });
+  let joyPointerId = null;
+  joyWrap.addEventListener('pointerdown', (e) => { e.preventDefault(); ensureAudio(); joy.active = true; joyPointerId = e.pointerId; setJoy(e.clientX, e.clientY); });
+  window.addEventListener('pointermove', (e) => { if (joy.active && e.pointerId === joyPointerId) setJoy(e.clientX, e.clientY); });
+  window.addEventListener('pointerup', (e) => { if (e.pointerId === joyPointerId) { joy.active = false; joyPointerId = null; joy.x = 0; joy.y = 0; joyKnob.style.transform = 'translate(0,0)'; } });
 
   function bindHold(id, k) {
     const el = document.getElementById(id);
-    const d = (e) => { e.preventDefault(); ensureAudio(); keys[k] = true; el.classList.add('active'); };
-    const u = (e) => { e.preventDefault(); keys[k] = false; el.classList.remove('active'); };
+    if (!el) return;
+    let activePid = null;
+    const d = (e) => { e.preventDefault(); ensureAudio(); activePid = e.pointerId; keys[k] = true; el.classList.add('active'); try { el.setPointerCapture(e.pointerId); } catch (_) {} };
+    const u = (e) => { if (activePid !== null && e.pointerId !== activePid) return; e.preventDefault(); activePid = null; keys[k] = false; el.classList.remove('active'); };
     el.addEventListener('pointerdown', d); el.addEventListener('pointerup', u);
-    el.addEventListener('pointerleave', u); el.addEventListener('pointercancel', u);
+    el.addEventListener('pointercancel', u); el.addEventListener('lostpointercapture', u);
   }
+  bindHold('steerLeftBtn', 'left'); bindHold('steerRightBtn', 'right');
   bindHold('gasBtn', 'gas'); bindHold('brakeBtn', 'brake');
   document.getElementById('mountBtn').addEventListener('click', toggleMount);
   function triggerContextAction() { const pb = document.getElementById('actionPrompt'); if (pb.classList.contains('show') && pb.dataset.mode === 'atm') openAtmModal(); else if (pb.classList.contains('show') && pb.dataset.mode === 'sto') openStoModal(STO_SPOTS.find(s => s.name === pb.dataset.sto)); else handleAction(); }
