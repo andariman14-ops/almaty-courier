@@ -3,328 +3,1534 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>ALMATY REAL 3D MAP — Прототип на реальной карте Алматы</title>
+<title>ALMATY COURIER 3D — РЕАЛЬНЫЙ АЛМАТЫ v8.0</title>
 <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root {
-    --panel: rgba(15, 23, 42, 0.88);
+    --panel: rgba(15, 23, 42, 0.90);
     --border: rgba(255, 255, 255, 0.16);
     --lime: #a3e635;
     --sky: #38bdf8;
     --gold: #facc15;
+    --red: #ef4444;
+    --orange: #f97316;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
-  html, body, #map { width: 100%; height: 100%; overflow: hidden; background: #0f172a; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: #f8fafc; }
+  html, body, #map { width: 100%; height: 100%; overflow: hidden; background: #0b1120; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: #f8fafc; }
 
+  /* TOP HUD */
   .hud-top {
     position: fixed; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px;
     display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
     pointer-events: none; z-index: 20;
   }
-  .brand-card {
+  .hud-left { display: flex; flex-direction: column; gap: 5px; max-width: calc(100vw - 144px); }
+  .money-chip {
+    display: inline-flex; align-items: center; gap: 7px; flex-wrap: wrap;
     background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(12px);
-    border-radius: 15px; padding: 8px 12px; pointer-events: auto;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.35); max-width: 58vw;
+    border-radius: 13px; padding: 6px 10px; font-size: 12px; font-weight: 900;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.4);
   }
-  .brand-card h1 { font-size: 13px; font-weight: 900; color: #fff; }
-  .brand-card .sub { font-size: 10.5px; color: #cbd5e1; margin-top: 2px; }
-  .brand-card .money { font-size: 12px; font-weight: 900; color: var(--lime); margin-top: 3px; }
+  .lvl-badge { background: rgba(163,230,53,0.18); border: 1px solid rgba(163,230,53,0.5); color: var(--lime); padding: 1px 6px; border-radius: 7px; font-size: 10.5px; }
+  .loc-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(56,189,248,0.45);
+    border-radius: 10px; padding: 4px 8px; font-size: 10px; font-weight: 800; color: #e0f2fe;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+  }
+  .bike-find-pill {
+    display: none; align-items: center; gap: 5px; pointer-events: auto; cursor: pointer;
+    background: rgba(124, 45, 18, 0.94); border: 1px solid #fb923c; color: #ffedd5;
+    border-radius: 10px; padding: 4px 8px; font-size: 10.5px; font-weight: 800;
+  }
+  .bike-find-pill.show { display: inline-flex; }
 
-  .top-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; pointer-events: auto; }
-  .t-btn {
-    background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(12px);
-    color: #f1f5f9; border-radius: 12px; padding: 7px 10px; font-size: 11px; font-weight: 800;
-    cursor: pointer; box-shadow: 0 6px 16px rgba(0,0,0,0.3);
+  .hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+  .icon-bar { display: grid; grid-template-columns: repeat(3, 38px); gap: 5px; pointer-events: auto; }
+  .ico-btn {
+    position: relative; width: 38px; height: 38px; border-radius: 11px;
+    border: 1px solid var(--border); background: var(--panel); backdrop-filter: blur(10px);
+    color: #fff; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 5px 14px rgba(0,0,0,0.35);
   }
-  .t-btn.active { background: rgba(163, 230, 53, 0.22); border-color: var(--lime); color: var(--lime); }
+  .ico-btn.lime { border-color: rgba(163,230,53,0.65); }
+  .ico-btn.active { background: rgba(56,189,248,0.28); border-color: var(--sky); }
+  .ico-btn:active { transform: scale(0.92); }
+  .vitals-pill {
+    display: inline-flex; gap: 5px; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 3px 7px; font-size: 10px; font-weight: 800; color: #cbd5e1; white-space: nowrap;
+  }
 
-  .order-bar {
-    position: fixed; top: max(112px, calc(env(safe-area-inset-top) + 102px)); left: 50%; transform: translateX(-50%);
-    background: rgba(15, 23, 42, 0.92); border: 1.5px solid var(--lime); backdrop-filter: blur(12px);
-    border-radius: 14px; padding: 7px 14px; text-align: center; z-index: 19;
-    box-shadow: 0 8px 22px rgba(0,0,0,0.4); max-width: 92vw;
+  .chat-badge {
+    position: absolute; top: -5px; right: -5px; min-width: 17px; height: 17px; padding: 0 4px;
+    border-radius: 999px; background: #ef4444; color: #fff; font-size: 10px; font-weight: 900;
+    line-height: 17px; text-align: center; border: 1.5px solid #0b1120; pointer-events: none; z-index: 6;
   }
-  .order-bar .o-title { font-size: 12px; font-weight: 900; color: #fff; }
-  .order-bar .o-sub { font-size: 10.5px; color: #a3e635; margin-top: 2px; font-weight: 700; }
+  .chat-badge.hidden { display: none !important; }
 
-  .places-strip {
-    position: fixed; bottom: max(96px, calc(env(safe-area-inset-bottom) + 86px)); left: 50%; transform: translateX(-50%);
-    display: flex; gap: 6px; padding: 5px; border-radius: 16px;
-    background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(10px);
-    max-width: 94vw; overflow-x: auto; z-index: 20;
+  /* ACTIVE ORDER & ATM ROUTE BANNER (Never overlaps top HUD!) */
+  .order-wrap {
+    position: fixed; top: max(124px, calc(env(safe-area-inset-top) + 114px)); left: 50%; transform: translateX(-50%);
+    z-index: 19; display: none; flex-direction: column; align-items: center; gap: 4px;
+    max-width: 92vw; pointer-events: none;
   }
-  .places-strip::-webkit-scrollbar { display: none; }
-  .pl-btn {
-    background: rgba(255,255,255,0.09); border: 0; color: #e2e8f0; border-radius: 10px;
-    padding: 6px 10px; font-size: 10.5px; font-weight: 800; white-space: nowrap; cursor: pointer;
+  .order-wrap.show { display: flex; }
+  .order-banner {
+    background: rgba(15, 23, 42, 0.92); border: 1.5px solid rgba(163,230,53,0.65);
+    border-radius: 13px; padding: 6px 12px; text-align: center; backdrop-filter: blur(10px);
+    box-shadow: 0 8px 20px rgba(0,0,0,0.45);
   }
-  .pl-btn:active { background: var(--sky); color: #0f172a; }
+  .ob-top { font-size: 12px; font-weight: 900; color: #fff; }
+  .ob-sub { font-size: 10.5px; font-weight: 700; color: #a3e635; margin-top: 2px; }
+  .atm-route-pill {
+    background: rgba(8, 47, 73, 0.94); border: 1px solid #38bdf8; border-radius: 11px;
+    padding: 5px 10px; font-size: 11px; font-weight: 800; color: #bae6fd;
+    display: none; align-items: center; gap: 6px; pointer-events: auto;
+  }
+  .atm-route-pill.show { display: inline-flex; }
+  .atm-route-x { background: rgba(255,255,255,0.16); border: 0; color: #fff; border-radius: 6px; padding: 2px 6px; font-weight: 900; cursor: pointer; }
 
-  /* Courier marker in center of chase camera */
-  .courier-pin {
-    width: 44px; height: 44px; border-radius: 50%;
-    background: radial-gradient(circle, #a3e635 0%, #4d7c0f 85%);
-    border: 3px solid #ffffff; box-shadow: 0 6px 20px rgba(0,0,0,0.55);
-    display: flex; align-items: center; justify-content: center; font-size: 22px;
+  /* ACTION PROMPT, CLIENT CHAT, HUNGER ALERT, TOAST */
+  .action-prompt {
+    position: fixed; bottom: max(164px, calc(env(safe-area-inset-bottom) + 154px)); left: 50%; transform: translateX(-50%);
+    background: linear-gradient(135deg, #a3e635, #65a30d); color: #0f172a; border: 2px solid #ecfccb;
+    padding: 10px 18px; border-radius: 16px; font-size: 13px; font-weight: 900; z-index: 25;
+    display: none; cursor: pointer; box-shadow: 0 10px 26px rgba(163,230,53,0.45); white-space: nowrap;
   }
-  .target-pin {
-    width: 38px; height: 38px; border-radius: 50%;
-    background: radial-gradient(circle, #f97316 0%, #c2410c 85%);
-    border: 3px solid #fff; box-shadow: 0 0 18px rgba(249,115,22,0.85);
-    display: flex; align-items: center; justify-content: center; font-size: 19px;
-    animation: pulsePin 1.2s infinite ease-in-out;
-  }
-  @keyframes pulsePin { 0%,100% { transform: scale(1); } 50% { transform: scale(1.14); } }
+  .action-prompt.show { display: block; }
 
-  /* Drive controls */
-  .drive-hud { position: fixed; inset: 0; pointer-events: none; z-index: 22; }
-  .drive-hud.hidden { display: none; }
-  .steer-box { position: absolute; bottom: max(16px, env(safe-area-inset-bottom)); left: 14px; display: flex; gap: 10px; pointer-events: auto; }
-  .pedal-box { position: absolute; bottom: max(16px, env(safe-area-inset-bottom)); right: 14px; display: flex; gap: 10px; pointer-events: auto; }
-  .c-btn {
-    width: 62px; height: 62px; border-radius: 18px; border: 1.8px solid rgba(255,255,255,0.28);
-    background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(10px); color: #fff;
-    font-size: 21px; font-weight: 900; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    cursor: pointer; touch-action: none; box-shadow: 0 8px 20px rgba(0,0,0,0.45);
+  .chat-bubble {
+    position: fixed; bottom: max(172px, calc(env(safe-area-inset-bottom) + 162px)); left: 50%; transform: translateX(-50%) scale(0.94);
+    max-width: 90vw; width: 330px; padding: 10px 13px; border-radius: 15px;
+    background: rgba(15, 23, 42, 0.95); border: 1.5px solid rgba(163,230,53,0.7);
+    color: #f8fafc; font-size: 12px; line-height: 1.35; z-index: 28; opacity: 0; pointer-events: none; transition: all 0.22s;
+    box-shadow: 0 12px 28px rgba(0,0,0,0.55);
   }
-  .c-btn small { font-size: 9px; margin-top: 1px; }
-  .c-btn.active, .c-btn:active { transform: scale(0.92); border-color: var(--lime); }
-  .c-btn.gas { background: linear-gradient(135deg, #a3e635, #65a30d); color: #0f172a; border-color: #d9f99d; }
-  .c-btn.brake { background: rgba(220, 38, 38, 0.88); border-color: #fca5a5; }
-  .speed-pill {
-    position: absolute; bottom: max(150px, calc(env(safe-area-inset-bottom) + 140px)); right: 14px;
-    background: var(--panel); border: 1.5px solid var(--lime); border-radius: 12px;
-    padding: 5px 10px; font-size: 12px; font-weight: 900; color: var(--lime);
+  .chat-bubble.show { opacity: 1; transform: translateX(-50%) scale(1); pointer-events: auto; }
+  .chat-sender { font-weight: 900; color: var(--lime); margin-bottom: 3px; font-size: 12px; }
+  .chat-reply-btn {
+    display: none; margin-top: 7px; width: 100%; padding: 6px 10px; border-radius: 10px;
+    border: 1px solid var(--lime); background: rgba(163,230,53,0.18); color: #ecfccb;
+    font-size: 11px; font-weight: 800; cursor: pointer;
   }
+  .chat-reply-btn.show { display: block; }
+
+  .hunger-alert {
+    position: fixed; bottom: max(224px, calc(env(safe-area-inset-bottom) + 214px)); left: 50%; transform: translateX(-50%);
+    background: rgba(127, 29, 29, 0.95); border: 1.5px solid #f87171; color: #fecaca;
+    padding: 6px 11px; border-radius: 12px; font-size: 11px; font-weight: 800; z-index: 26;
+    display: none; align-items: center; gap: 8px; max-width: 92vw;
+  }
+  .hunger-alert.show { display: inline-flex; }
+  .hunger-eat-btn { background: #facc15; color: #0f172a; border: 0; border-radius: 8px; padding: 4px 8px; font-size: 10.5px; font-weight: 900; cursor: pointer; white-space: nowrap; }
+
   .toast {
-    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
-    background: rgba(15, 23, 42, 0.95); border: 1.5px solid var(--lime); color: var(--lime);
-    padding: 12px 18px; border-radius: 16px; font-size: 14px; font-weight: 900;
-    z-index: 40; opacity: 0; pointer-events: none; transition: opacity 0.25s; text-align: center;
+    position: fixed; bottom: max(112px, calc(env(safe-area-inset-bottom) + 102px)); left: 50%; transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.96); border: 1.5px solid var(--lime); color: var(--lime);
+    padding: 8px 14px; border-radius: 12px; font-size: 12px; font-weight: 800; z-index: 40;
+    opacity: 0; pointer-events: none; transition: opacity 0.2s; max-width: 90vw; text-align: center;
   }
   .toast.show { opacity: 1; }
+  .sergek-flash { position: fixed; inset: 0; background: rgba(255,255,255,0.75); pointer-events: none; z-index: 60; opacity: 0; transition: opacity 0.18s; }
+  .sergek-flash.show { opacity: 1; }
+
+  /* SPEEDOMETER & DRIVING CONTROLS */
+  .speed-ring {
+    position: fixed; bottom: max(158px, calc(env(safe-area-inset-bottom) + 150px)); right: 14px; z-index: 20;
+    width: 60px; height: 60px; border-radius: 50%; background: var(--panel); border: 2px solid var(--lime);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+  }
+  .sp-num { font-size: 17px; font-weight: 900; color: #fff; line-height: 1; }
+  .sp-unit { font-size: 8px; font-weight: 800; color: var(--lime); margin-top: 2px; }
+
+  .steer-wrap {
+    position: fixed; bottom: max(16px, env(safe-area-inset-bottom)); left: 14px;
+    display: flex; gap: 11px; z-index: 22;
+  }
+  .steer-btn {
+    width: 64px; height: 64px; border-radius: 20px; border: 1.8px solid rgba(163,230,53,0.55);
+    background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(10px); color: #f8fafc; font-size: 25px; font-weight: 900;
+    display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: none;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.45);
+  }
+  .steer-btn.active, .steer-btn:active { transform: scale(0.92); background: rgba(163,230,53,0.28); border-color: var(--lime); color: var(--lime); }
+
+  .right-controls {
+    position: fixed; bottom: max(16px, env(safe-area-inset-bottom)); right: 12px;
+    display: grid; grid-template-columns: repeat(2, 58px); gap: 8px; z-index: 22;
+  }
+  .ctrl-circle {
+    width: 58px; height: 58px; border-radius: 50%; border: 1.6px solid rgba(255,255,255,0.28);
+    background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(8px); color: #fff; font-size: 17px; font-weight: 900;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; touch-action: none;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+  }
+  .ctrl-circle small { font-size: 8.5px; margin-top: 1px; }
+  .ctrl-circle:active, .ctrl-circle.active { transform: scale(0.92); }
+  .ctrl-gas { background: linear-gradient(135deg, #a3e635, #65a30d); color: #0f172a; border-color: #ecfccb; }
+  .ctrl-brake { background: rgba(220, 38, 38, 0.88); border-color: #fca5a5; }
+  .ctrl-run { background: linear-gradient(135deg, #0ea5e9, #0284c7); border-color: #7dd3fc; }
+  .ctrl-rev { background: rgba(51, 65, 85, 0.9); border-color: rgba(148,163,184,0.55); }
+  .ctrl-hidden { display: none !important; }
+
+  /* MAP PINS */
+  .poi-pin {
+    width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 15px; border: 2px solid #fff; box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+  }
+  .poi-atm { background: #0284c7; }
+  .poi-sto { background: #d97706; }
+  .poi-cam { background: #dc2626; width: 24px; height: 24px; font-size: 12px; }
+  .poi-target {
+    width: 38px; height: 38px; font-size: 19px; background: #f97316;
+    animation: pulsePin 1.1s infinite ease-in-out;
+  }
+  .poi-target.deliver { background: #65a30d; }
+  @keyframes pulsePin { 0%,100% { transform: scale(1); } 50% { transform: scale(1.16); } }
+
+  /* OVERLAYS & MODALS */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(8, 12, 22, 0.82); backdrop-filter: blur(10px);
+    display: flex; align-items: center; justify-content: center; padding: 14px; z-index: 50;
+  }
+  .overlay.hidden { display: none; }
+  .card {
+    width: 100%; max-width: 420px; max-height: 88vh; overflow-y: auto;
+    background: #0f172a; border: 1.5px solid rgba(255,255,255,0.14); border-radius: 22px;
+    padding: 16px; box-shadow: 0 20px 50px rgba(0,0,0,0.65);
+  }
+  .brand-tag {
+    display: inline-block; background: rgba(163,230,53,0.16); border: 1px solid rgba(163,230,53,0.45);
+    color: var(--lime); font-size: 10px; font-weight: 900; padding: 3px 9px; border-radius: 999px; margin-bottom: 8px;
+  }
+  .card h1 { font-size: 22px; font-weight: 900; margin-bottom: 6px; }
+  .card h2 { font-size: 16px; font-weight: 900; margin-bottom: 6px; }
+  .sub { font-size: 12px; color: #94a3b8; line-height: 1.4; margin-bottom: 10px; }
+  .reg-inp {
+    width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.18);
+    background: rgba(30, 41, 59, 0.9); color: #fff; font-size: 13px; font-weight: 700; margin-bottom: 8px; outline: none;
+  }
+  .primary-btn {
+    width: 100%; padding: 12px; border-radius: 14px; border: 0;
+    background: linear-gradient(135deg, #a3e635, #65a30d); color: #0f172a;
+    font-size: 13.5px; font-weight: 900; cursor: pointer;
+  }
+  .sec-btn {
+    width: 100%; padding: 10px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(30, 41, 59, 0.85); color: #f8fafc; font-size: 12.5px; font-weight: 800; cursor: pointer;
+  }
+  .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+  .stat-cell { background: rgba(30, 41, 59, 0.75); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 8px; text-align: center; }
+  .stat-v { font-size: 14px; font-weight: 900; }
+  .stat-l { font-size: 10px; color: #94a3b8; margin-top: 2px; }
+
+  .phone-tabs { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 8px; }
+  .phone-tabs::-webkit-scrollbar { display: none; }
+  .ptab {
+    position: relative; background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(255,255,255,0.12);
+    color: #cbd5e1; padding: 7px 10px; border-radius: 11px; font-size: 11.5px; font-weight: 800; white-space: nowrap; cursor: pointer;
+  }
+  .ptab.active { background: rgba(163,230,53,0.2); border-color: var(--lime); color: var(--lime); }
+
+  .list-col { display: flex; flex-direction: column; gap: 8px; }
+  .item-row {
+    width: 100%; text-align: left; background: rgba(30, 41, 59, 0.78); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 14px; padding: 10px 12px; color: #f8fafc; cursor: pointer;
+  }
+  .ir-top { display: flex; justify-content: space-between; font-size: 13px; font-weight: 900; gap: 6px; }
+  .ir-meta { font-size: 11px; color: #94a3b8; margin-top: 3px; line-height: 1.35; }
+
+  .chat-feed {
+    height: 220px; overflow-y: auto; background: rgba(2, 6, 23, 0.65); border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 14px; padding: 8px; display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px;
+  }
+  .chat-msg { font-size: 12px; line-height: 1.35; background: rgba(30, 41, 59, 0.75); padding: 6px 9px; border-radius: 10px; cursor: pointer; }
+  .chat-input-row { display: flex; gap: 6px; }
+  .chat-inp { flex: 1; padding: 9px 11px; border-radius: 11px; border: 1px solid rgba(255,255,255,0.18); background: rgba(30, 41, 59, 0.9); color: #fff; font-size: 12.5px; outline: none; }
+  .chat-send { padding: 0 14px; border-radius: 11px; border: 0; background: var(--lime); color: #0f172a; font-weight: 900; cursor: pointer; }
+
+  /* APARTMENT DOOR MODAL */
+  .apt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .apt-door-btn {
+    padding: 12px 8px; border-radius: 14px; border: 1.5px solid rgba(255,255,255,0.16);
+    background: rgba(30, 41, 59, 0.85); color: #fff; font-weight: 800; font-size: 12px;
+    display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer;
+  }
+  .apt-door-btn.ok { border-color: var(--lime); background: rgba(163,230,53,0.2); }
+  .apt-door-btn.err { border-color: var(--red); background: rgba(239,68,68,0.2); }
+  .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0; }
+  .kbtn { padding: 11px; border-radius: 11px; border: 1px solid rgba(255,255,255,0.16); background: rgba(30,41,59,0.9); color: #fff; font-size: 16px; font-weight: 900; cursor: pointer; }
+  .apt-door-scene { padding: 18px; border-radius: 16px; background: rgba(30,41,59,0.9); border: 2px solid rgba(255,255,255,0.16); margin-bottom: 10px; }
+  .apt-door-scene.opened { background: radial-gradient(circle at 50% 45%, #fef3c7, #1e293b); border-color: var(--lime); }
 </style>
 </head>
 <body>
 <div id="map"></div>
+<div class="sergek-flash" id="sergekFlash"></div>
 
+<!-- HUD -->
 <div class="hud-top">
-  <div class="brand-card">
-    <h1>🗺️ РЕАЛЬНЫЙ АЛМАТЫ 3D</h1>
-    <div class="sub" id="coordTxt">43.2428° N, 76.9572° E • OpenStreetMap 3D</div>
-    <div class="money" id="walletTxt">💰 5 000 ₸ • Доставок: 0</div>
+  <div class="hud-left">
+    <div class="money-chip">
+      <span style="color:#a3e635" id="hudWallet">5 000 ₸</span>
+      <span class="lvl-badge" id="hudLevel">УР. 1</span>
+      <span style="color:#facc15" id="hudRating">5.0 ★</span>
+    </div>
+    <div class="loc-pill" id="locPill">📍 пр. Абая × пр. Достык • Реальный Алматы</div>
+    <button class="bike-find-pill" id="bikeFindPill">🚗 Мой транспорт: 0 м</button>
   </div>
-  <div class="top-btns">
-    <button class="t-btn active" id="driveBtn">🛵 Ехать</button>
-    <button class="t-btn" id="freeBtn">🖐️ Обзор</button>
-  </div>
-</div>
-
-<div class="order-bar" id="orderBar">
-  <div class="o-title" id="orderTitle">📦 Заказ: ТРЦ Dostyk Plaza</div>
-  <div class="o-sub" id="orderSub">Расстояние: 920 м • Оплата: +1 400 ₸</div>
-</div>
-
-<div class="places-strip" id="placesStrip">
-  <button class="pl-btn" data-lng="76.9572" data-lat="43.2428">👑 Абая × Достык</button>
-  <button class="pl-btn" data-lng="76.9565" data-lat="43.2335">🏬 Dostyk Plaza</button>
-  <button class="pl-btn" data-lng="76.9288" data-lat="43.2185">🏢 Esentai Mall</button>
-  <button class="pl-btn" data-lng="76.9175" data-lat="43.2403">🎪 Цирк / Ауэзова</button>
-  <button class="pl-btn" data-lng="76.9425" data-lat="43.2618">🛍️ Арбат</button>
-  <button class="pl-btn" data-lng="76.9553" data-lat="43.2586">🌳 Парк 28 панф.</button>
-  <button class="pl-btn" data-lng="76.8926" data-lat="43.2016">🛒 MEGA Alma-Ata</button>
-</div>
-
-<div class="drive-hud" id="driveHud">
-  <div class="speed-pill" id="speedPill">0 КМ/Ч</div>
-  <div class="steer-box">
-    <button class="c-btn" id="btnL">◀</button>
-    <button class="c-btn" id="btnR">▶</button>
-  </div>
-  <div class="pedal-box">
-    <button class="c-btn brake" id="btnB">🛑<small>Тормоз</small></button>
-    <button class="c-btn gas" id="btnG">⚡<small>ГАЗ</small></button>
+  <div class="hud-right">
+    <div class="icon-bar">
+      <button class="ico-btn lime" id="phoneBtn" title="Смартфон курьера">📱</button>
+      <button class="ico-btn lime" id="chatQuickBtn" title="Чат игроков">💬<span class="chat-badge hidden" id="hudChatBadge">0</span></button>
+      <button class="ico-btn" id="satBtn" title="Спутник / 3D карта">🛰️</button>
+      <button class="ico-btn" id="nightBtn" title="День / Ночь">🌙</button>
+      <button class="ico-btn" id="freeCamBtn" title="Свободная карта">🗺️</button>
+      <button class="ico-btn" id="homeBtn" title="Главное меню">🏠</button>
+    </div>
+    <div class="vitals-pill">
+      <span id="vEnergy">⚡100%</span>
+      <span id="vHunger">🍔100%</span>
+      <span id="vFuel">⛽100%</span>
+    </div>
   </div>
 </div>
 
+<!-- ACTIVE ORDER & ATM ROUTE -->
+<div class="order-wrap" id="orderWrap">
+  <div class="order-banner" id="orderBannerBox">
+    <div class="ob-top" id="obTop">🟠 Забрать заказ</div>
+    <div class="ob-sub" id="obSub">Осталось: 60с</div>
+  </div>
+  <div class="atm-route-pill" id="atmRoutePill">
+    <span id="atmRouteText">🏧 Банкомат</span>
+    <button class="atm-route-x" id="atmRouteCancel">✕</button>
+  </div>
+</div>
+
+<button class="action-prompt" id="actionPrompt">📦 Забрать заказ</button>
+<div class="chat-bubble" id="chatBubble">
+  <div class="chat-sender" id="chatSender">💬 Клиент</div>
+  <div id="chatText"></div>
+  <button class="chat-reply-btn" id="chatReplyBtn">💬 Ответить: «Уже на подлёте, 1 минута!»</button>
+</div>
+<div class="hunger-alert" id="hungerAlert">
+  <span>🍔 Ты голоден! Покушай, иначе энергия сядет!</span>
+  <button class="hunger-eat-btn" id="quickEatBtn">🌯 Поесть (600 ₸)</button>
+</div>
 <div class="toast" id="toast"></div>
+
+<div class="speed-ring"><div class="sp-num" id="speedNum">0</div><div class="sp-unit">КМ/Ч</div></div>
+
+<div class="steer-wrap" id="steerWrap">
+  <button class="steer-btn" id="steerLeftBtn">◀</button>
+  <button class="steer-btn" id="steerRightBtn">▶</button>
+</div>
+<div class="right-controls" id="rightControls">
+  <button class="ctrl-circle" id="mountBtn"><span>🚶</span><small>Спеш.</small></button>
+  <button class="ctrl-circle ctrl-rev" id="revBtn"><span>⬇️</span><small>Назад</small></button>
+  <button class="ctrl-circle ctrl-brake" id="brakeBtn"><span>🛑</span><small>Тормоз</small></button>
+  <button class="ctrl-circle ctrl-run ctrl-hidden" id="runBtn"><span>🏃</span><small>Бежать</small></button>
+  <button class="ctrl-circle ctrl-gas" id="gasBtn"><span>⚡</span><small>ГАЗ</small></button>
+</div>
+
+<!-- MAIN MENU OVERLAY -->
+<div class="overlay" id="mainMenuOverlay">
+  <div class="card">
+    <div class="brand-tag">ALMATY COURIER • REAL 3D ALMATY • v8.0</div>
+    <h1>ALMATY COURIER 3D</h1>
+    <p class="sub">Настоящая 3D карта всего Алматы (проспекты, реальные дома, маршруты по дорогам), 3D транспорт поверх карты, живой чат игроков, банкоматы, депозит, переводы по нику, Сергек и доставка до двери!</p>
+
+    <div id="accountBox">
+      <input id="regNick" class="reg-inp" maxlength="18" placeholder="Твой ник (например: Андариман)">
+      <select id="regDistrict" class="reg-inp">
+        <option value="Медеуский">Медеуский район</option>
+        <option value="Алмалинский">Алмалинский район</option>
+        <option value="Бостандыкский">Бостандыкский район</option>
+        <option value="Ауэзовский">Ауэзовский район</option>
+        <option value="Наурызбайский">Наурызбайский район</option>
+        <option value="Жетысуский">Жетысуский район</option>
+        <option value="Алатауский">Алатауский район</option>
+        <option value="Турксибский">Турксибский район</option>
+      </select>
+      <input id="regPin" class="reg-inp" type="password" inputmode="numeric" maxlength="8" placeholder="PIN код (4 цифры)">
+    </div>
+
+    <div id="loggedInBar" style="display:none;margin-bottom:10px;padding:10px 12px;border-radius:14px;background:rgba(163,230,53,0.12);border:1px solid rgba(163,230,53,0.4);justify-content:space-between;align-items:center">
+      <div><strong id="loggedNick" style="color:#a3e635">@Курьер</strong><div id="loggedDist" style="font-size:11px;color:#94a3b8">Медеуский</div></div>
+      <button class="sec-btn" id="logoutBtn" style="width:auto;padding:6px 12px;font-size:11px">Выйти</button>
+    </div>
+
+    <button class="primary-btn" id="playStartBtn" style="margin-bottom:8px">▶ Войти и поехать по Алматы</button>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px">
+      <button class="sec-btn" id="menuOrdersBtn">📦 Заказы</button>
+      <button class="sec-btn" id="menuChatBtn">💬 Чат игроков</button>
+    </div>
+  </div>
+</div>
+
+<!-- SMARTPHONE OVERLAY -->
+<div class="overlay hidden" id="phoneOverlay">
+  <div class="card">
+    <div class="brand-tag">📱 СМАРТФОН КУРЬЕРА • РЕАЛЬНЫЙ АЛМАТЫ</div>
+    <div class="phone-tabs">
+      <button class="ptab active" data-tab="orders">📦 Заказы</button>
+      <button class="ptab" data-tab="garage">🛵 Гараж</button>
+      <button class="ptab" data-tab="bank">💳 Банк</button>
+      <button class="ptab" data-tab="atms">🏧 Банкоматы</button>
+      <button class="ptab" data-tab="chat">💬 Чат<span class="chat-badge hidden" id="tabChatBadge">0</span></button>
+      <button class="ptab" data-tab="top">🏆 Топ</button>
+      <button class="ptab" data-tab="life">🏠 Жизнь</button>
+    </div>
+    <div id="phoneBody"></div>
+    <button class="sec-btn" id="closePhoneBtn" style="margin-top:10px">Закрыть смартфон</button>
+  </div>
+</div>
+
+<!-- ATM MODAL -->
+<div class="overlay hidden" id="atmOverlay">
+  <div class="card">
+    <div class="brand-tag">🏧 БАНКОМАТ АЛМАТЫ 24/7</div>
+    <h2 id="atmTitle">Банкомат</h2>
+    <div class="stat-grid" style="grid-template-columns:1fr 1fr">
+      <div class="stat-cell"><div class="stat-v" style="color:#a3e635" id="atmWallet">0 ₸</div><div class="stat-l">Наличные</div></div>
+      <div class="stat-cell"><div class="stat-v" style="color:#38bdf8" id="atmBank">0 ₸</div><div class="stat-l">На карте</div></div>
+    </div>
+    <button class="primary-btn" id="atmWd2k" style="margin-bottom:7px">💵 Снять 2 000 ₸ с карты</button>
+    <button class="primary-btn" id="atmWdAll" style="margin-bottom:7px;background:linear-gradient(135deg,#38bdf8,#0284c7);color:#fff">💵 Снять всё с карты</button>
+    <button class="sec-btn" id="atmDep2k" style="margin-bottom:7px">💳 Внести 2 000 ₸ на карту</button>
+    <button class="sec-btn" id="closeAtmBtn">Уйти от банкомата</button>
+  </div>
+</div>
+
+<!-- STO / AZS MODAL -->
+<div class="overlay hidden" id="stoOverlay">
+  <div class="card">
+    <div class="brand-tag">⛽ АЗС & СТО АЛМАТЫ 24/7</div>
+    <h2 id="stoTitle">АЗС Helios & СТО</h2>
+    <div class="stat-grid" style="grid-template-columns:1fr 1fr">
+      <div class="stat-cell"><div class="stat-v" style="color:#facc15" id="stoFuel">100%</div><div class="stat-l">Топливо / Заряд</div></div>
+      <div class="stat-cell"><div class="stat-v" style="color:#38bdf8" id="stoHp">100%</div><div class="stat-l">Состояние</div></div>
+    </div>
+    <button class="primary-btn" id="stoRefuelBtn" style="margin-bottom:7px">⛽ Заправить / Зарядить 100% (350 ₸)</button>
+    <button class="primary-btn" id="stoRepairBtn" style="margin-bottom:7px;background:linear-gradient(135deg,#38bdf8,#0284c7);color:#fff">🔧 Полный ремонт (700 ₸)</button>
+    <button class="sec-btn" id="closeStoBtn">Выехать</button>
+  </div>
+</div>
+
+<!-- APARTMENT 3-STEP DELIVERY MODAL -->
+<div class="overlay hidden" id="aptOverlay">
+  <div class="card">
+    <div class="brand-tag">🏢 ДОСТАВКА ДО ДВЕРИ</div>
+    <h2 id="aptTitle">ЖК Алматы</h2>
+    <p class="sub" id="aptSub">Найди нужный подъезд!</p>
+    <div id="aptStep1"><div class="apt-grid" id="aptDoorsGrid"></div></div>
+    <div id="aptStep2" style="display:none">
+      <div class="sub">Код домофона: <b style="color:#38bdf8" id="aptCodeHint">314</b></div>
+      <div style="text-align:center;font-size:22px;font-weight:900;letter-spacing:6px;padding:8px;background:#020617;border-radius:10px;color:#a3e635" id="aptCodeDisp">___</div>
+      <div class="keypad" id="aptKeypad"></div>
+      <button class="sec-btn" id="aptCallClientBtn">📞 Позвонить в квартиру (откроют)</button>
+    </div>
+    <div id="aptStep3" style="display:none;text-align:center">
+      <div style="padding:8px 10px;border-radius:11px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.35);font-size:11.5px;color:#e0f2fe;margin-bottom:8px;text-align:left" id="aptCommentBox"></div>
+      <div class="apt-door-scene" id="aptDoorScene">
+        <div style="font-size:36px" id="aptDoorIcon">🚪</div>
+        <div style="font-size:13px;font-weight:900;margin-top:5px" id="aptDoorNum">Кв. 42</div>
+      </div>
+      <p class="sub" id="aptClientReaction">Выбери способ передачи заказа:</p>
+      <button class="primary-btn" id="aptKnockBtn" style="margin-bottom:7px">🔔 Позвонить / Постучать и передать лично</button>
+      <button class="sec-btn" id="aptLeaveBtn">🚪 Оставить у двери (тихо)</button>
+    </div>
+  </div>
+</div>
+
+<!-- PLAYER PROFILE CARD MODAL -->
+<div class="overlay hidden" id="playerCardOverlay">
+  <div class="card">
+    <div class="brand-tag">👤 ПРОФИЛЬ КУРЬЕРА</div>
+    <h2 id="pcNick">@Курьер</h2>
+    <p class="sub" id="pcMeta">Алматы • Уровень 1</p>
+    <div class="stat-grid" style="grid-template-columns:1fr 1fr">
+      <div class="stat-cell"><div class="stat-v" style="color:#a3e635" id="pcDeliv">0</div><div class="stat-l">Доставок</div></div>
+      <div class="stat-cell"><div class="stat-v" style="color:#facc15" id="pcWallet">0 ₸</div><div class="stat-l">Капитал</div></div>
+    </div>
+    <button class="primary-btn" id="pcTransferBtn" style="margin-bottom:8px">💸 Перевести деньги этому игроку</button>
+    <button class="sec-btn" id="closePcBtn">Закрыть</button>
+  </div>
+</div>
 
 <script>
 (() => {
   'use strict';
 
-  // Real Almaty delivery destinations with exact real-world GPS coordinates!
-  const REAL_SPOTS = [
-    { name: 'ТРЦ Dostyk Plaza (Самал-2)', lng: 76.9565, lat: 43.2335, pay: 1400 },
-    { name: 'Гостиница «Казахстан» (пр. Достык)', lng: 76.9572, lat: 43.2451, pay: 1200 },
-    { name: 'Дворец Республики (пл. Абая)', lng: 76.9592, lat: 43.2423, pay: 1100 },
-    { name: 'Esentai Mall (пр. Аль-Фараби)', lng: 76.9288, lat: 43.2185, pay: 1900 },
-    { name: 'Алматинский Цирк (пр. Абая)', lng: 76.9175, lat: 43.2403, pay: 1650 },
-    { name: 'Арбат (ул. Жибек Жолы)', lng: 76.9425, lat: 43.2618, pay: 1500 },
-    { name: 'Парк 28 гвардейцев-панфиловцев', lng: 76.9553, lat: 43.2586, pay: 1350 },
-    { name: 'ТРЦ MEGA Alma-Ata (Розыбакиева)', lng: 76.8926, lat: 43.2016, pay: 2400 }
+  // ==================== TELEGRAM & AUDIO ====================
+  const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+  if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
+  let audioCtx = null;
+  function ensureAudio() {
+    if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+    if (audioCtx && audioCtx.state === 'suspended') { try { audioCtx.resume(); } catch (e) {} }
+  }
+  function beep(freq, dur, vol = 0.08) {
+    try {
+      ensureAudio(); if (!audioCtx) return;
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.frequency.value = freq; g.gain.value = vol;
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+  const sfxDing = () => { beep(880, 0.09); setTimeout(() => beep(1174, 0.12), 70); };
+  const sfxHit = () => beep(140, 0.16, 0.14);
+  const sfxWin = () => { beep(660, 0.08); setTimeout(() => beep(880, 0.08), 80); setTimeout(() => beep(1320, 0.16), 160); };
+
+  // ==================== SUPABASE (SAME LIVE DATABASE!) ====================
+  const SB_URL = 'https://eadvymwbtxmqamosffos.supabase.co';
+  const SB_KEY = 'sb_publishable_fYrWepbxC7CzarWNfghd4A_vc-i-Jg7';
+  const sbHeaders = (extra = {}) => Object.assign({ apikey: SB_KEY }, extra);
+
+  // ==================== GAME STATE & VEHICLES ====================
+  const STORAGE_KEY = 'almaty_courier_ow_v1';
+  const VEHICLES = [
+    { id: 'city_bike', name: 'Велосипед', icon: '🚲', price: 0, maxSp: 16, accel: 14, color: 0xa3e635, type: 'bike' },
+    { id: 'ebike', name: 'Электровелосипед', icon: '⚡', price: 8000, maxSp: 22, accel: 18, color: 0x38bdf8, type: 'bike' },
+    { id: 'moped', name: 'Мопед 50cc', icon: '🛵', price: 18000, maxSp: 28, accel: 22, color: 0xf97316, type: 'moped' },
+    { id: 'cobalt', name: 'Chevrolet Cobalt', icon: '🚗', price: 42000, maxSp: 35, accel: 24, color: 0xf8fafc, type: 'car' },
+    { id: 'camry', name: 'Toyota Camry 70', icon: '🚘', price: 85000, maxSp: 42, accel: 28, color: 0x1e293b, type: 'car' },
+    { id: 'gelik', name: 'Mercedes G-Class', icon: '🚙', price: 180000, maxSp: 48, accel: 34, color: 0x0f172a, type: 'car' }
   ];
 
-  // Player state on REAL Almaty GPS coordinates (start on Abay x Dostyk!)
-  const player = { lng: 76.9572, lat: 43.2428, bearing: 180, speedMps: 0, steer: 0 };
-  let wallet = 5000, deliveries = 0, driveMode = true;
-  let currentOrder = REAL_SPOTS[0];
-  const keys = { left: false, right: false, gas: false, brake: false };
+  let state = {
+    nick: '', pin: '', district: 'Медеуский', loggedIn: false,
+    wallet: 5000, bank: 0, deposit: 0, xp: 0, ratingSum: 5.0, ratingCount: 1, deliveries: 0,
+    vehicleId: 'city_bike', ownedVehicles: ['city_bike'], vehicleDurability: 100, fuel: 100,
+    bagLvl: 1, engineLvl: 1, energy: 100, hunger: 100,
+    history: [{ txt: 'Старт в Алматы', amt: 5000 }]
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (saved) state = Object.assign(state, saved);
+  } catch (e) {}
 
-  function showToast(msg) {
-    const el = document.getElementById('toast');
-    el.textContent = msg; el.classList.add('show');
-    clearTimeout(window._t); window._t = setTimeout(() => el.classList.remove('show'), 2600);
+  const persist = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {} };
+  const getVehicle = () => VEHICLES.find(v => v.id === state.vehicleId) || VEHICLES[0];
+  const getLevel = () => Math.min(30, 1 + Math.floor(state.xp / 180));
+  const addTx = (txt, amt) => { state.history = [{ txt, amt }, ...(state.history || [])].slice(0, 20); };
+
+  async function syncCourierToCloud() {
+    if (!state.loggedIn || !state.nick) return;
+    try {
+      await fetch(`${SB_URL}/rest/v1/courier_players`, {
+        method: 'POST',
+        headers: sbHeaders({ 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' }),
+        body: JSON.stringify({
+          nick_key: state.nick.toLowerCase(), nick: state.nick, pin: state.pin || '0000',
+          district: state.district || 'Медеуский', level: getLevel(), xp: Math.round(state.xp),
+          deliveries: state.deliveries, wallet_kzt: Math.round(state.wallet + state.bank + (state.deposit || 0)),
+          updated_at: new Date().toISOString()
+        })
+      });
+    } catch (e) {}
   }
 
-  function haversineMeters(lng1, lat1, lng2, lat2) {
+  // ==================== REAL ALMATY GPS PLACES ====================
+  const PICKUPS = [
+    { name: 'Донер на Арбате', item: '🌯 Королевский донер', lng: 76.9425, lat: 43.2618 },
+    { name: 'Бургерная у Dostyk Plaza', item: '🍔 Двойной чизбургер', lng: 76.9565, lat: 43.2335 },
+    { name: 'Кофейня Esentai Mall', item: '☕ Латте + круассан', lng: 76.9288, lat: 43.2185 },
+    { name: 'Плов Центр (пр. Абая)', item: '🍛 Ташкентский плов', lng: 76.9495, lat: 43.2412 },
+    { name: 'Самса у Зелёного Базара', item: '🥟 Горячая самса (4 шт)', lng: 76.9542, lat: 43.2640 },
+    { name: 'Пиццерия MEGA Alma-Ata', item: '🍕 Пепперони XL', lng: 76.8926, lat: 43.2016 }
+  ];
+  const DROPOFFS = [
+    { name: 'Гостиница «Казахстан»', lng: 76.9572, lat: 43.2451, indoor: false },
+    { name: 'Дворец Республики (пл. Абая)', lng: 76.9592, lat: 43.2423, indoor: false },
+    { name: 'ЖК на Назарбаева 120', lng: 76.9462, lat: 43.2498, indoor: true },
+    { name: 'БЦ Нурлы Тау (Аль-Фараби)', lng: 76.9455, lat: 43.2295, indoor: true },
+    { name: 'ЖК Самал-2 (Подъезд 3)', lng: 76.9530, lat: 43.2358, indoor: true },
+    { name: 'Алматинский Цирк (пр. Абая)', lng: 76.9175, lat: 43.2403, indoor: false },
+    { name: 'Театр им. М. Ауэзова', lng: 76.9135, lat: 43.2418, indoor: false },
+    { name: 'Парк 28 панфиловцев', lng: 76.9553, lat: 43.2586, indoor: false }
+  ];
+  const ATMS = [
+    { name: 'Банкомат (Достык / Абая)', lng: 76.9578, lat: 43.2436 },
+    { name: 'Банкомат (ТРЦ Dostyk Plaza)', lng: 76.9556, lat: 43.2342 },
+    { name: 'Банкомат (Арбат / Жибек Жолы)', lng: 76.9438, lat: 43.2612 },
+    { name: 'Банкомат (Esentai / Аль-Фараби)', lng: 76.9296, lat: 43.2194 }
+  ];
+  const STO_SPOTS = [
+    { name: 'АЗС Helios & СТО (пр. Абая)', lng: 76.9355, lat: 43.2407 },
+    { name: 'АЗС Royal & СТО (Аль-Фараби)', lng: 76.9420, lat: 43.2248 }
+  ];
+  const SERGEK_CAMS = [
+    { name: 'Сергек (пр. Абая)', lng: 76.9440, lat: 43.2411, lastFine: 0 },
+    { name: 'Сергек (пр. Достык)', lng: 76.9574, lat: 43.2385, lastFine: 0 },
+    { name: 'Сергек (пр. Аль-Фараби)', lng: 76.9370, lat: 43.2240, lastFine: 0 }
+  ];
+  const SURGE_ZONES = [
+    { name: 'Самал / Dostyk Plaza', lng: 76.9555, lat: 43.2350, rMeters: 650 },
+    { name: 'Золотой квадрат / Абая', lng: 76.9510, lat: 43.2460, rMeters: 650 },
+    { name: 'Арбат / Зелёный базар', lng: 76.9480, lat: 43.2620, rMeters: 650 },
+    { name: 'Esentai / Аль-Фараби', lng: 76.9310, lat: 43.2210, rMeters: 650 }
+  ];
+  let surgeZone = SURGE_ZONES[0];
+
+  function distMeters(lng1, lat1, lng2, lat2) {
     const R = 6371000, toR = Math.PI / 180;
     const dLat = (lat2 - lat1) * toR, dLng = (lng2 - lng1) * toR;
     const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * toR) * Math.cos(lat2 * toR) * Math.sin(dLng / 2) ** 2;
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
-  // Initialize Real 3D OpenFreeMap of Almaty (100% Free, No API Key!)
+  // ==================== REAL 3D ALMATY MAP (MAPLIBRE + THREE.JS 3D LAYER!) ====================
+  const player = { lng: 76.9572, lat: 43.2428, bearing: 180, speedMps: 0, steer: 0 };
+  const bikePos = { lng: 76.9572, lat: 43.2428, bearing: 180 };
+  let onBike = true, freeCam = false, satOn = false, nightOn = false, mode = 'menu';
+  let activeOrder = null, activeAtmTarget = null, availableOrders = [], currentPhoneTab = 'orders';
+  let topLeaderNick = '', prefillP2pNick = '';
+  const keys = { left: false, right: false, gas: false, brake: false, rev: false, run: false };
+
   const map = new maplibregl.Map({
     container: 'map',
     style: 'https://tiles.openfreemap.org/styles/liberty',
     center: [player.lng, player.lat],
-    zoom: 17.6,
-    pitch: 68,
+    zoom: 17.8,
+    pitch: 70,
     bearing: player.bearing,
-    maxPitch: 80,
+    maxPitch: 82,
     antialias: true
   });
 
-  // Courier & Target Markers
-  const courierEl = document.createElement('div');
-  courierEl.className = 'courier-pin';
-  courierEl.textContent = '🛵';
-  const courierMarker = new maplibregl.Marker({ element: courierEl }).setLngLat([player.lng, player.lat]).addTo(map);
-
-  const targetEl = document.createElement('div');
-  targetEl.className = 'target-pin';
-  targetEl.textContent = '📦';
-  const targetMarker = new maplibregl.Marker({ element: targetEl }).setLngLat([currentOrder.lng, currentOrder.lat]).addTo(map);
-
-  // Add live neon green GPS route line between courier and destination
-  map.on('load', () => {
-    map.addSource('route-line', {
-      type: 'geojson',
-      data: { type: 'Feature', geometry: { type: 'LineString', coordinates: [[player.lng, player.lat], [currentOrder.lng, currentOrder.lat]] } }
-    });
-    map.addLayer({
-      id: 'route-line-layer',
-      type: 'line',
-      source: 'route-line',
-      paint: { 'line-color': '#a3e635', 'line-width': 5, 'line-dasharray': [2, 1.5], 'line-opacity': 0.9 }
-    });
+  // Static POI pins on real Almaty coordinates
+  ATMS.forEach(a => {
+    const el = document.createElement('div'); el.className = 'poi-pin poi-atm'; el.textContent = '🏧';
+    new maplibregl.Marker({ element: el }).setLngLat([a.lng, a.lat]).addTo(map);
+  });
+  STO_SPOTS.forEach(s => {
+    const el = document.createElement('div'); el.className = 'poi-pin poi-sto'; el.textContent = '⛽';
+    new maplibregl.Marker({ element: el }).setLngLat([s.lng, s.lat]).addTo(map);
+  });
+  SERGEK_CAMS.forEach(c => {
+    const el = document.createElement('div'); el.className = 'poi-pin poi-cam'; el.textContent = '📸';
+    new maplibregl.Marker({ element: el }).setLngLat([c.lng, c.lat]).addTo(map);
   });
 
-  function pickNextOrder() {
-    const others = REAL_SPOTS.filter(s => s.name !== currentOrder.name);
-    currentOrder = others[Math.floor(Math.random() * others.length)];
-    targetMarker.setLngLat([currentOrder.lng, currentOrder.lat]);
+  const targetPinEl = document.createElement('div');
+  targetPinEl.className = 'poi-pin poi-target'; targetPinEl.textContent = '📦'; targetPinEl.style.display = 'none';
+  const targetMarker = new maplibregl.Marker({ element: targetPinEl }).setLngLat([player.lng, player.lat]).addTo(map);
+
+  // ==================== THREE.JS 3D COURIER VEHICLE DIRECTLY ON REAL MAP! ====================
+  let threeScene, threeCamera, threeRenderer, vehicleGroup, footGroup;
+  function build3DVehicle(v) {
+    const g = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({ color: v.color, roughness: 0.4, metalness: 0.25 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 });
+    const boxMat = new THREE.MeshStandardMaterial({ color: 0xa3e635, roughness: 0.45 });
+    const helmMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3 });
+
+    if (v.type === 'car') {
+      const ch = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.85, 4.4), bodyMat); ch.position.y = 0.72; g.add(ch);
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.72, 2.2), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.2, metalness: 0.6 }));
+      cab.position.set(0, 1.48, -0.15); g.add(cab);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.14, 1.9), bodyMat); roof.position.set(0, 1.88, -0.15); g.add(roof);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.65, 0.95), boxMat); box.position.set(0, 2.25, -0.2); g.add(box);
+    } else {
+      const fr = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.75, 2.1), bodyMat); fr.position.y = 0.65; g.add(fr);
+      const rider = new THREE.Mesh(new THREE.BoxGeometry(0.68, 1.15, 0.5), darkMat); rider.position.set(0, 1.55, 0.12); g.add(rider);
+      const helm = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), helmMat); helm.position.set(0, 2.38, 0.12); g.add(helm);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.86, 0.86), boxMat); box.position.set(0, 1.62, -0.62); g.add(box);
+    }
+    return g;
+  }
+  function build3DFootCourier() {
+    const g = new THREE.Group();
+    const bd = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.15, 0.45), new THREE.MeshStandardMaterial({ color: 0x0f172a })); bd.position.y = 1.1; g.add(bd);
+    const hd = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 10), new THREE.MeshStandardMaterial({ color: 0xfacc15 })); hd.position.y = 1.95; g.add(hd);
+    const bg = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.85, 0.5), new THREE.MeshStandardMaterial({ color: 0xa3e635 })); bg.position.set(0, 1.25, -0.42); g.add(bg);
+    return g;
+  }
+  function refreshVehicleMesh() {
+    if (!threeScene) return;
+    if (vehicleGroup) threeScene.remove(vehicleGroup);
+    vehicleGroup = build3DVehicle(getVehicle());
+    threeScene.add(vehicleGroup);
   }
 
-  // Mode switching (Drive vs Free 3D Map Explore)
-  function setDriveMode(on) {
-    driveMode = on;
-    document.getElementById('driveBtn').classList.toggle('active', on);
-    document.getElementById('freeBtn').classList.toggle('active', !on);
-    document.getElementById('driveHud').classList.toggle('hidden', !on);
-    if (on) {
-      map.easeTo({ center: [player.lng, player.lat], zoom: 17.6, pitch: 68, bearing: player.bearing, duration: 500 });
-    } else {
-      map.easeTo({ zoom: 15.8, pitch: 58, duration: 500 });
+  const threeLayer = {
+    id: 'threejs-courier',
+    type: 'custom',
+    renderingMode: '3d',
+    onAdd(mapInst, gl) {
+      threeCamera = new THREE.Camera();
+      threeScene = new THREE.Scene();
+      threeScene.add(new THREE.AmbientLight(0xffffff, 0.95));
+      const dl = new THREE.DirectionalLight(0xfff5dc, 1.1);
+      dl.position.set(40, 80, 50);
+      threeScene.add(dl);
+      refreshVehicleMesh();
+      footGroup = build3DFootCourier();
+      footGroup.visible = false;
+      threeScene.add(footGroup);
+      threeRenderer = new THREE.WebGLRenderer({ canvas: mapInst.getCanvas(), context: gl, antialias: true });
+      threeRenderer.autoClear = false;
+    },
+    render(gl, matrix) {
+      if (!threeScene || !vehicleGroup) return;
+      const drawObj = (obj, lng, lat, bearingDeg, leanRad) => {
+        const mc = maplibregl.MercatorCoordinate.fromLngLat([lng, lat], 0);
+        const s = mc.meterInMercatorCoordinateUnits() * 2.1;
+        const rotX = new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(1, 0, 0), Math.PI / 2);
+        const rotY = new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(0, 1, 0), -bearingDeg * Math.PI / 180 + Math.PI);
+        const rotZ = new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(0, 0, 1), leanRad || 0);
+        const m = new THREE.Matrix4().fromArray(matrix);
+        const l = new THREE.Matrix4()
+          .makeTranslation(mc.x, mc.y, mc.z)
+          .scale(new THREE.Vector3(s, -s, s))
+          .multiply(rotX).multiply(rotY).multiply(rotZ);
+        threeCamera.projectionMatrix = m.multiply(l);
+        threeRenderer.resetState();
+        obj.visible = true;
+        threeRenderer.render(threeScene, threeCamera);
+      };
+      vehicleGroup.visible = false; footGroup.visible = false;
+      drawObj(vehicleGroup, bikePos.lng, bikePos.lat, bikePos.bearing, onBike ? -player.steer * 0.2 : 0);
+      if (!onBike) {
+        vehicleGroup.visible = false;
+        drawObj(footGroup, player.lng, player.lat, player.bearing, 0);
+      }
+      map.triggerRepaint();
+    }
+  };
+
+  function makeCircleGeoJSON(lng, lat, rMeters) {
+    const pts = [];
+    for (let i = 0; i <= 32; i++) {
+      const a = (i / 32) * Math.PI * 2;
+      const dLat = (Math.cos(a) * rMeters) / 111320;
+      const dLng = (Math.sin(a) * rMeters) / (111320 * Math.cos(lat * Math.PI / 180));
+      pts.push([lng + dLng, lat + dLat]);
+    }
+    return { type: 'Feature', geometry: { type: 'Polygon', coordinates: [pts] } };
+  }
+
+  map.on('load', () => {
+    // Optional Esri Satellite raster layer (toggleable!)
+    map.addSource('esri-sat', {
+      type: 'raster',
+      tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+      tileSize: 256
+    });
+    const firstLabel = map.getStyle().layers.find(l => l.type === 'symbol')?.id;
+    map.addLayer({ id: 'esri-sat-layer', type: 'raster', source: 'esri-sat', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.92 } }, firstLabel);
+
+    // Surge zone purple highlight on real Almaty map
+    map.addSource('surge-src', { type: 'geojson', data: makeCircleGeoJSON(surgeZone.lng, surgeZone.lat, surgeZone.rMeters) });
+    map.addLayer({ id: 'surge-fill', type: 'fill', source: 'surge-src', paint: { 'fill-color': '#a855f7', 'fill-opacity': 0.22 } });
+    map.addLayer({ id: 'surge-line', type: 'line', source: 'surge-src', paint: { 'line-color': '#c084fc', 'line-width': 2.5 } });
+
+    // Real Road Route Line (OSRM)
+    map.addSource('route-src', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addLayer({ id: 'route-line', type: 'line', source: 'route-src', paint: { 'line-color': '#a3e635', 'line-width': 6, 'line-opacity': 0.9 } });
+
+    // Orange finder line to parked vehicle when on foot
+    map.addSource('bike-line-src', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addLayer({ id: 'bike-line', type: 'line', source: 'bike-line-src', paint: { 'line-color': '#fb923c', 'line-width': 4, 'line-dasharray': [2, 2] } });
+
+    // Add 3D Courier Vehicle Layer
+    map.addLayer(threeLayer);
+  });
+
+  // Real Almaty Street Routing via OSRM!
+  async function updateRealRoadRoute(toLng, toLat, colorHex) {
+    const src = map.getSource('route-src');
+    if (!src) return;
+    if (toLng == null) { src.setData({ type: 'FeatureCollection', features: [] }); return; }
+    try { map.setPaintProperty('route-line', 'line-color', colorHex || '#a3e635'); } catch (e) {}
+    // Immediate fallback straight line, then upgrade to real street path via OSRM!
+    src.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: [[player.lng, player.lat], [toLng, toLat]] } });
+    try {
+      const url = `https://router.project-osrm.org/route/v1/driving/${player.lng},${player.lat};${toLng},${toLat}?overview=full&geometries=geojson`;
+      const r = await fetch(url);
+      if (r.ok) {
+        const j = await r.json();
+        if (j.routes && j.routes[0] && j.routes[0].geometry) {
+          src.setData({ type: 'Feature', geometry: j.routes[0].geometry });
+        }
+      }
+    } catch (e) {}
+  }
+
+  // ==================== TOAST & CLIENT CHAT ====================
+  let toastT = null, chatT = null;
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg; el.classList.add('show');
+    clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2500);
+  }
+  function showClientChat(sender, text, allowReply) {
+    document.getElementById('chatSender').textContent = sender;
+    document.getElementById('chatText').textContent = text;
+    const rb = document.getElementById('chatReplyBtn');
+    rb.classList.toggle('show', !!allowReply);
+    const b = document.getElementById('chatBubble');
+    b.classList.add('show'); sfxDing();
+    clearTimeout(chatT);
+    chatT = setTimeout(() => { b.classList.remove('show'); rb.classList.remove('show'); }, allowReply ? 7000 : 4800);
+  }
+  document.getElementById('chatReplyBtn').addEventListener('click', () => {
+    if (activeOrder) activeOrder.repliedPolite = true;
+    document.getElementById('chatBubble').classList.remove('show');
+    sfxDing(); showToast('💬 Ответил клиенту: «Уже на подлёте!» (+0.5★)');
+  });
+
+  // ==================== ORDERS, APARTMENT DOOR, RATING & TIPS ====================
+  function generateOrders() {
+    availableOrders = [];
+    const lvl = getLevel();
+    const STREET_NOTES = [
+      'Выйду сам к шлагбауму у входа, я в чёрной куртке',
+      'Позвоните как подъедете, выйду забрать на улицу',
+      'Жду возле главного входа, пожалуйста побыстрее!'
+    ];
+    for (let i = 0; i < 4; i++) {
+      const p = PICKUPS[Math.floor(Math.random() * PICKUPS.length)];
+      const d = DROPOFFS[Math.floor(Math.random() * DROPOFFS.length)];
+      const dist = Math.max(250, Math.round(distMeters(p.lng, p.lat, d.lng, d.lat)));
+      const inSurge = distMeters(p.lng, p.lat, surgeZone.lng, surgeZone.lat) <= surgeZone.rMeters;
+      const surgeMult = inSurge ? 2.0 : 1.0;
+      const pay = Math.round(((dist * 1.1 + 750 + lvl * 80) * surgeMult) / 50) * 50;
+      const timeLimit = Math.max(55, Math.round(dist / 12 + 38));
+      const entrance = 1 + Math.floor(Math.random() * 4);
+      const aptNum = 10 + Math.floor(Math.random() * 75);
+      const intercom = String(100 + Math.floor(Math.random() * 899));
+      let deliveryRule = 'street', comment = STREET_NOTES[Math.floor(Math.random() * STREET_NOTES.length)];
+      if (d.indoor) {
+        if (Math.random() < 0.55) {
+          deliveryRule = 'quiet_door';
+          comment = `Подъезд №${entrance}, кв. ${aptNum}, код ${intercom}. НЕ ЗВОНИТЕ в дверь, спит ребёнок! Оставьте тихо у двери.`;
+        } else {
+          deliveryRule = 'hand_door';
+          comment = `Подъезд №${entrance}, кв. ${aptNum}, код ${intercom}. Постучите и передайте лично в руки!`;
+        }
+      }
+      availableOrders.push({ p, d, dist, pay, xpGain: Math.round(45 + dist * 0.04), timeLimit, entrance, aptNum, intercom, deliveryRule, comment, surgeMult, foodTemp: 100 });
     }
   }
-  document.getElementById('driveBtn').addEventListener('click', () => setDriveMode(true));
-  document.getElementById('freeBtn').addEventListener('click', () => setDriveMode(false));
 
-  // Teleport buttons to real Almaty landmarks
-  document.querySelectorAll('.pl-btn').forEach(b => {
-    b.addEventListener('click', () => {
-      player.lng = parseFloat(b.dataset.lng);
-      player.lat = parseFloat(b.dataset.lat);
-      player.speedMps = 0;
-      courierMarker.setLngLat([player.lng, player.lat]);
-      map.flyTo({ center: [player.lng, player.lat], zoom: driveMode ? 17.6 : 16.5, pitch: 68, duration: 900 });
+  function acceptOrder(ord) {
+    ensureAudio();
+    if (state.energy <= 5) { showToast('🍔 Нет сил! Сначала покушай в разделе 🏠 Жизнь!'); openPhone('life'); return; }
+    sfxDing();
+    activeOrder = Object.assign({}, ord, { stage: 'pickup', timeLeft: ord.timeLimit, lateSeconds: 0, foodTemp: 100 });
+    targetPinEl.style.display = 'flex'; targetPinEl.classList.remove('deliver'); targetPinEl.textContent = '🟠';
+    targetMarker.setLngLat([ord.p.lng, ord.p.lat]);
+    updateRealRoadRoute(ord.p.lng, ord.p.lat, '#f97316');
+    document.getElementById('orderWrap').classList.add('show');
+    document.getElementById('orderBannerBox').style.display = 'block';
+    document.getElementById('phoneOverlay').classList.add('hidden');
+    document.getElementById('mainMenuOverlay').classList.add('hidden');
+    mode = 'play';
+    showToast(`Заказ принят! Едь по маршруту: ${ord.p.name}`);
+  }
+
+  function finalizeOrderPayout(deliveryMode) {
+    if (!activeOrder) return;
+    const lateSec = Math.floor(activeOrder.lateSeconds || 0);
+    const latePenalty = lateSec > 0 ? Math.min(Math.round(activeOrder.pay * 0.7), lateSec * 15) : 0;
+    const temp = Math.round(activeOrder.foodTemp || 100);
+    const hotBonus = (lateSec === 0 && temp >= 70) ? Math.round(activeOrder.pay * 0.25) : 0;
+    const wokeBaby = (activeOrder.deliveryRule === 'quiet_door' && deliveryMode === 'knock');
+    const followed = (activeOrder.deliveryRule === 'quiet_door' && deliveryMode === 'leave') || (activeOrder.deliveryRule === 'hand_door' && deliveryMode === 'knock');
+    let stars = 5.0;
+    if (latePenalty > 0) stars -= 2.0;
+    if (wokeBaby) stars -= 2.5;
+    if (temp < 55) stars -= 0.5;
+    if (activeOrder.repliedPolite) stars += 0.5;
+    stars = Math.max(1.0, Math.min(5.0, Math.round(stars * 2) / 2));
+    let tip = (stars >= 4.5 && (followed || Math.random() < 0.65)) ? [250, 350, 450, 600][Math.floor(Math.random() * 4)] : 0;
+    const total = Math.max(100, activeOrder.pay + hotBonus + tip - latePenalty);
+
+    state.ratingSum += stars; state.ratingCount += 1;
+    state.wallet += total; state.xp += activeOrder.xpGain; state.deliveries += 1;
+    state.energy = Math.max(5, state.energy - 8); state.hunger = Math.max(5, state.hunger - 6);
+    if ((state.deposit || 0) > 0) {
+      const dp = Math.max(50, Math.round(state.deposit * 0.05));
+      state.deposit += dp; addTx('Проценты по депозиту (+5%)', dp);
+    }
+    addTx(`Доставка: ${activeOrder.d.name}`, total);
+
+    const si = '⭐'.repeat(Math.round(stars));
+    if (wokeBaby) { sfxHit(); showClientChat(`😠 ${si} (${stars.toFixed(1)})`, 'Я же просил в комментарии НЕ ЗВОНИТЬ, ребёнок спал!'); }
+    else if (latePenalty > 0) { sfxHit(); showClientChat(`😠 ${si} (${stars.toFixed(1)})`, `Опоздал на ${lateSec}с! Штраф -${latePenalty} ₸!`); }
+    else { sfxWin(); showClientChat(`🤩 ${si} (${stars.toFixed(1)})`, tip > 0 ? `Офигенно! Всё горячее (${temp}%), держи чаевые +${tip} ₸!` : `Спасибо, всё горячее (+${hotBonus} ₸ бонус)!`); }
+
+    activeOrder = null;
+    targetPinEl.style.display = 'none';
+    updateRealRoadRoute(null);
+    document.getElementById('orderBannerBox').style.display = 'none';
+    if (!activeAtmTarget) document.getElementById('orderWrap').classList.remove('show');
+    document.getElementById('actionPrompt').classList.remove('show');
+    persist(); syncCourierToCloud(); generateOrders(); updateHudStats();
+  }
+
+  // 3-Step Apartment Delivery Modal
+  let aptCode = '', aptOpened = false, aptMode = 'knock';
+  function openApartmentModal() {
+    mode = 'menu';
+    document.getElementById('aptTitle').textContent = activeOrder.d.name;
+    document.getElementById('aptSub').textContent = `Найди Подъезд №${activeOrder.entrance}!`;
+    document.getElementById('aptStep1').style.display = 'block';
+    document.getElementById('aptStep2').style.display = 'none';
+    document.getElementById('aptStep3').style.display = 'none';
+    document.getElementById('aptOverlay').classList.remove('hidden');
+    const grid = document.getElementById('aptDoorsGrid'); grid.innerHTML = '';
+    [1, 2, 3, 4].sort(() => Math.random() - 0.5).forEach(num => {
+      const b = document.createElement('button'); b.className = 'apt-door-btn';
+      b.innerHTML = `<span style="font-size:20px">🏢</span><span>Подъезд №${num}</span>`;
+      b.addEventListener('click', () => {
+        if (num === activeOrder.entrance) { b.classList.add('ok'); sfxDing(); setTimeout(showIntercomStep, 180); }
+        else { b.classList.add('err'); sfxHit(); activeOrder.lateSeconds += 3; showToast('Не тот подъезд! +3 сек'); }
+      });
+      grid.appendChild(b);
     });
+  }
+  function showIntercomStep() {
+    document.getElementById('aptStep1').style.display = 'none';
+    document.getElementById('aptStep2').style.display = 'block';
+    document.getElementById('aptSub').textContent = 'Набери код домофона или позвони клиенту!';
+    aptCode = ''; document.getElementById('aptCodeHint').textContent = activeOrder.intercom;
+    document.getElementById('aptCodeDisp').textContent = '___';
+    const kp = document.getElementById('aptKeypad'); kp.innerHTML = '';
+    ['1','2','3','4','5','6','7','8','9','C','0','✓'].forEach(k => {
+      const b = document.createElement('button'); b.className = 'kbtn'; b.textContent = k;
+      b.addEventListener('click', () => {
+        if (k === 'C') aptCode = '';
+        else if (k === '✓') { if (aptCode === activeOrder.intercom) { sfxDing(); showDoorStep(); } else { sfxHit(); aptCode = ''; showToast('Неверный код!'); } }
+        else if (aptCode.length < 3) { aptCode += k; if (aptCode === activeOrder.intercom) { sfxDing(); setTimeout(showDoorStep, 180); } }
+        document.getElementById('aptCodeDisp').textContent = aptCode.padEnd(3, '_');
+      });
+      kp.appendChild(b);
+    });
+  }
+  document.getElementById('aptCallClientBtn').addEventListener('click', () => { sfxDing(); showDoorStep(); });
+  function showDoorStep() {
+    document.getElementById('aptStep2').style.display = 'none';
+    document.getElementById('aptStep3').style.display = 'block';
+    document.getElementById('aptSub').textContent = 'Прочитай комментарий клиента перед передачей!';
+    document.getElementById('aptCommentBox').textContent = '💬 ' + activeOrder.comment;
+    document.getElementById('aptDoorNum').textContent = `Кв. ${activeOrder.aptNum}`;
+    document.getElementById('aptDoorIcon').textContent = '🚪';
+    document.getElementById('aptDoorScene').classList.remove('opened');
+    document.getElementById('aptLeaveBtn').style.display = 'block';
+    document.getElementById('aptKnockBtn').textContent = '🔔 Позвонить / Постучать и передать лично';
+    aptOpened = false;
+  }
+  document.getElementById('aptKnockBtn').addEventListener('click', () => {
+    if (!aptOpened) {
+      aptOpened = true; aptMode = 'knock';
+      document.getElementById('aptLeaveBtn').style.display = 'none';
+      document.getElementById('aptDoorScene').classList.add('opened');
+      const woke = activeOrder.deliveryRule === 'quiet_door';
+      document.getElementById('aptDoorIcon').textContent = woke ? '😠' : '🤩';
+      document.getElementById('aptClientReaction').textContent = woke ? '«Я же писал НЕ ЗВОНИТЬ, ребёнок спал!»' : '«Спасибо! Всё горячее, ставлю 5 звёзд!»';
+      document.getElementById('aptKnockBtn').textContent = '🤝 Завершить доставку';
+    } else {
+      document.getElementById('aptOverlay').classList.add('hidden'); mode = 'play'; finalizeOrderPayout(aptMode);
+    }
+  });
+  document.getElementById('aptLeaveBtn').addEventListener('click', () => {
+    aptOpened = true; aptMode = 'leave';
+    document.getElementById('aptLeaveBtn').style.display = 'none';
+    document.getElementById('aptDoorScene').classList.add('opened');
+    document.getElementById('aptDoorIcon').textContent = '📦✨';
+    document.getElementById('aptClientReaction').textContent = 'Тихо оставил заказ у двери и сфоткал!';
+    document.getElementById('aptKnockBtn').textContent = '✅ Завершить доставку';
+    sfxDing();
   });
 
-  // Multi-touch controls & Keyboard
+  // ==================== ATM, STO & PLAYER CARD MODALS ====================
+  function openAtmModal(atm) {
+    mode = 'menu';
+    document.getElementById('atmTitle').textContent = atm ? atm.name : 'Банкомат Алматы';
+    document.getElementById('atmWallet').textContent = state.wallet.toLocaleString('ru-RU') + ' ₸';
+    document.getElementById('atmBank').textContent = state.bank.toLocaleString('ru-RU') + ' ₸';
+    document.getElementById('atmOverlay').classList.remove('hidden');
+  }
+  const atmWd = (amt) => {
+    const take = amt === 'all' ? state.bank : Math.min(amt, state.bank);
+    if (take <= 0) { showToast('На карте пусто'); return; }
+    state.bank -= take; state.wallet += take; addTx('Снятие в банкомате', take);
+    persist(); updateHudStats(); openAtmModal(); sfxDing(); showToast(`💵 Снято ${take.toLocaleString('ru-RU')} ₸`);
+  };
+  document.getElementById('atmWd2k').addEventListener('click', () => atmWd(2000));
+  document.getElementById('atmWdAll').addEventListener('click', () => atmWd('all'));
+  document.getElementById('atmDep2k').addEventListener('click', () => {
+    if (state.wallet < 2000) { showToast('Нужно 2 000 ₸ наличными'); return; }
+    state.wallet -= 2000; state.bank += 2000; addTx('Пополнение в банкомате', -2000);
+    persist(); updateHudStats(); openAtmModal(); sfxDing();
+  });
+  document.getElementById('closeAtmBtn').addEventListener('click', () => { document.getElementById('atmOverlay').classList.add('hidden'); mode = 'play'; });
+
+  function openStoModal(sto) {
+    mode = 'menu';
+    document.getElementById('stoTitle').textContent = sto ? sto.name : 'АЗС & СТО Алматы';
+    document.getElementById('stoFuel').textContent = Math.round(state.fuel) + '%';
+    document.getElementById('stoHp').textContent = Math.round(state.vehicleDurability) + '%';
+    document.getElementById('stoOverlay').classList.remove('hidden');
+  }
+  document.getElementById('stoRefuelBtn').addEventListener('click', () => {
+    if (state.wallet < 350 && state.bank < 350) { showToast('Нужно 350 ₸'); return; }
+    if (state.wallet >= 350) state.wallet -= 350; else state.bank -= 350;
+    state.fuel = 100; addTx('Заправка на АЗС', -350); persist(); updateHudStats(); openStoModal(); sfxDing();
+  });
+  document.getElementById('stoRepairBtn').addEventListener('click', () => {
+    if (state.wallet < 700 && state.bank < 700) { showToast('Нужно 700 ₸'); return; }
+    if (state.wallet >= 700) state.wallet -= 700; else state.bank -= 700;
+    state.vehicleDurability = 100; addTx('Ремонт на СТО', -700); persist(); updateHudStats(); openStoModal(); sfxDing();
+  });
+  document.getElementById('closeStoBtn').addEventListener('click', () => { document.getElementById('stoOverlay').classList.add('hidden'); mode = 'play'; });
+
+  async function openPlayerCard(nick) {
+    if (!nick || nick === 'БАНК 02') return;
+    prefillP2pNick = nick;
+    document.getElementById('pcNick').textContent = (nick.toLowerCase() === topLeaderNick ? '👑 ' : '') + '@' + nick;
+    document.getElementById('pcMeta').textContent = 'Загружаю...';
+    document.getElementById('playerCardOverlay').classList.remove('hidden');
+    try {
+      const r = await fetch(`${SB_URL}/rest/v1/courier_players?nick_key=eq.${encodeURIComponent(nick.toLowerCase())}&select=nick,district,level,deliveries,wallet_kzt`, { headers: sbHeaders() });
+      if (r.ok) {
+        const rows = await r.json();
+        if (rows[0]) {
+          document.getElementById('pcMeta').textContent = `${rows[0].district || 'Алматы'} • Уровень ${rows[0].level || 1}`;
+          document.getElementById('pcDeliv').textContent = String(rows[0].deliveries || 0);
+          document.getElementById('pcWallet').textContent = (rows[0].wallet_kzt || 0).toLocaleString('ru-RU') + ' ₸';
+          return;
+        }
+      }
+    } catch (e) {}
+    document.getElementById('pcMeta').textContent = 'Курьер Алматы';
+  }
+  document.getElementById('pcTransferBtn').addEventListener('click', () => {
+    document.getElementById('playerCardOverlay').classList.add('hidden');
+    openPhone('bank');
+    setTimeout(() => { const inp = document.getElementById('p2pNick'); if (inp) { inp.value = prefillP2pNick; inp.focus(); } }, 60);
+  });
+  document.getElementById('closePcBtn').addEventListener('click', () => document.getElementById('playerCardOverlay').classList.add('hidden'));
+
+  // ==================== SMARTPHONE UI ====================
+  let unreadChatCount = 0, lastSeenChatTs = '';
+  try { lastSeenChatTs = localStorage.getItem('almaty_courier_chat_seen_ts') || ''; } catch (e) {}
+  let chatInitDone = !!lastSeenChatTs;
+
+  function updateChatBadges() {
+    const t = unreadChatCount > 99 ? '99+' : String(unreadChatCount);
+    ['hudChatBadge', 'tabChatBadge'].forEach(id => {
+      const el = document.getElementById(id); if (!el) return;
+      el.textContent = t; el.classList.toggle('hidden', unreadChatCount <= 0);
+    });
+  }
+  function markChatRead(ts) {
+    unreadChatCount = 0;
+    if (ts && (!lastSeenChatTs || ts > lastSeenChatTs)) {
+      lastSeenChatTs = ts; try { localStorage.setItem('almaty_courier_chat_seen_ts', ts); } catch (e) {}
+    }
+    chatInitDone = true; updateChatBadges();
+  }
+
+  function setAtmRoute(atm) {
+    activeAtmTarget = atm;
+    if (atm) {
+      document.getElementById('orderWrap').classList.add('show');
+      document.getElementById('orderBannerBox').style.display = activeOrder ? 'block' : 'none';
+      document.getElementById('atmRoutePill').classList.add('show');
+      document.getElementById('phoneOverlay').classList.add('hidden');
+      mode = 'play';
+      updateRealRoadRoute(atm.lng, atm.lat, '#38bdf8');
+      sfxDing(); showToast(`🧭 Маршрут по дорогам до: ${atm.name}`);
+    } else {
+      document.getElementById('atmRoutePill').classList.remove('show');
+      if (!activeOrder) { document.getElementById('orderWrap').classList.remove('show'); updateRealRoadRoute(null); }
+    }
+  }
+  document.getElementById('atmRouteCancel').addEventListener('click', () => setAtmRoute(null));
+
+  function openPhone(tab) {
+    mode = 'menu';
+    currentPhoneTab = tab || currentPhoneTab;
+    document.getElementById('mainMenuOverlay').classList.add('hidden');
+    document.getElementById('phoneOverlay').classList.remove('hidden');
+    document.querySelectorAll('.ptab').forEach(b => b.classList.toggle('active', b.dataset.tab === currentPhoneTab));
+    renderPhoneBody();
+  }
+  document.querySelectorAll('.ptab').forEach(b => b.addEventListener('click', () => openPhone(b.dataset.tab)));
+  document.getElementById('closePhoneBtn').addEventListener('click', () => { document.getElementById('phoneOverlay').classList.add('hidden'); mode = 'play'; });
+
+  function renderPhoneBody() {
+    if (currentPhoneTab === 'chat') markChatRead();
+    const body = document.getElementById('phoneBody');
+    body.innerHTML = '';
+
+    if (currentPhoneTab === 'orders') {
+      if (!availableOrders.length) generateOrders();
+      const wrap = document.createElement('div'); wrap.className = 'list-col';
+      availableOrders.forEach(ord => {
+        const b = document.createElement('button'); b.className = 'item-row';
+        const st = ord.surgeMult > 1 ? '<span style="background:#9333ea;color:#fff;padding:1px 5px;border-radius:5px;font-size:10px;margin-right:4px">🔥 x2.0</span>' : '';
+        b.innerHTML = `<div class="ir-top"><span>${st}${ord.p.item}</span><span style="color:#a3e635">+${ord.pay} ₸</span></div>
+          <div class="ir-meta">${ord.p.name} ➔ <b>${ord.d.name}</b></div>
+          <div class="ir-meta" style="color:#bae6fd">💬 ${ord.comment}</div>
+          <div class="ir-meta">${ord.dist} м • ⏱ ${ord.timeLimit}с • +${ord.xpGain} XP</div>`;
+        b.addEventListener('click', () => acceptOrder(ord));
+        wrap.appendChild(b);
+      });
+      body.appendChild(wrap);
+
+    } else if (currentPhoneTab === 'garage') {
+      const wrap = document.createElement('div'); wrap.className = 'list-col';
+      const stoCard = document.createElement('div'); stoCard.className = 'item-row';
+      stoCard.innerHTML = `<div class="ir-top"><span>🔧 Состояние и топливо</span><span style="color:#facc15">🔧${Math.round(state.vehicleDurability)}% • ⛽${Math.round(state.fuel)}%</span></div>`;
+      const mBtn = document.createElement('button'); mBtn.className = 'sec-btn'; mBtn.style.marginTop = '6px';
+      mBtn.textContent = '🔧 Мобильное СТО: ремонт + бак 100% (900 ₸)';
+      mBtn.addEventListener('click', () => {
+        if (state.wallet < 900 && state.bank < 900) { showToast('Нужно 900 ₸'); return; }
+        if (state.wallet >= 900) state.wallet -= 900; else state.bank -= 900;
+        state.vehicleDurability = 100; state.fuel = 100; persist(); updateHudStats(); renderPhoneBody(); sfxDing();
+      });
+      stoCard.appendChild(mBtn); wrap.appendChild(stoCard);
+
+      VEHICLES.forEach(v => {
+        const owned = state.ownedVehicles.includes(v.id), cur = state.vehicleId === v.id;
+        const b = document.createElement('button'); b.className = 'item-row';
+        if (cur) b.style.borderColor = '#a3e635';
+        b.innerHTML = `<div class="ir-top"><span>${v.icon} ${v.name}</span><span style="color:${cur ? '#a3e635' : (owned ? '#38bdf8' : '#facc15')}">${cur ? 'Выбрано' : (owned ? 'Выбрать' : v.price.toLocaleString('ru-RU') + ' ₸')}</span></div>
+          <div class="ir-meta">Макс. скорость: ${Math.round(v.maxSp * 3.6)} км/ч</div>`;
+        b.addEventListener('click', () => {
+          if (owned) { state.vehicleId = v.id; refreshVehicleMesh(); persist(); renderPhoneBody(); sfxDing(); }
+          else if (state.wallet >= v.price) { state.wallet -= v.price; state.ownedVehicles.push(v.id); state.vehicleId = v.id; refreshVehicleMesh(); persist(); updateHudStats(); renderPhoneBody(); sfxWin(); }
+          else showToast('Не хватает наличных!');
+        });
+        wrap.appendChild(b);
+      });
+      body.appendChild(wrap);
+
+    } else if (currentPhoneTab === 'bank') {
+      body.innerHTML = `<div class="stat-grid"><div class="stat-cell"><div class="stat-v" style="color:#a3e635">${state.wallet.toLocaleString('ru-RU')} ₸</div><div class="stat-l">Наличные</div></div><div class="stat-cell"><div class="stat-v" style="color:#38bdf8">${state.bank.toLocaleString('ru-RU')} ₸</div><div class="stat-l">На карте</div></div><div class="stat-cell"><div class="stat-v" style="color:#facc15">${(state.deposit || 0).toLocaleString('ru-RU')} ₸</div><div class="stat-l">Депозит +5%</div></div></div>`;
+      const findBtn = document.createElement('button'); findBtn.className = 'sec-btn'; findBtn.style.cssText = 'margin-bottom:8px;border-color:#38bdf8;color:#bae6fd';
+      findBtn.textContent = '🗺️ Найти ближайший банкомат на карте'; findBtn.addEventListener('click', () => openPhone('atms')); body.appendChild(findBtn);
+      const topBtn = document.createElement('button'); topBtn.className = 'primary-btn'; topBtn.style.marginBottom = '8px';
+      topBtn.textContent = 'Пополнить карту (+2 000 ₸ с наличных)';
+      topBtn.addEventListener('click', () => {
+        if (state.wallet >= 2000) { state.wallet -= 2000; state.bank += 2000; persist(); updateHudStats(); renderPhoneBody(); sfxDing(); }
+        else showToast('Нужно 2 000 ₸ наличными');
+      });
+      body.appendChild(topBtn);
+
+      const depBox = document.createElement('div'); depBox.style.cssText = 'padding:9px;border-radius:13px;background:rgba(250,204,21,0.09);border:1px solid rgba(250,204,21,0.35);margin-bottom:8px';
+      depBox.innerHTML = `<div style="font-size:12px;font-weight:900;color:#fde047;margin-bottom:6px">🏦 Депозит (+5% с каждого заказа)</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><button id="depPut" class="sec-btn" style="font-size:11px">+2 000 ₸ с карты</button><button id="depTake" class="sec-btn" style="font-size:11px">Забрать на карту</button></div>`;
+      body.appendChild(depBox);
+      document.getElementById('depPut').addEventListener('click', () => {
+        if (state.bank >= 2000) { state.bank -= 2000; state.deposit = (state.deposit || 0) + 2000; persist(); updateHudStats(); renderPhoneBody(); sfxDing(); }
+        else showToast('Нужно 2 000 ₸ на карте');
+      });
+      document.getElementById('depTake').addEventListener('click', () => {
+        if ((state.deposit || 0) <= 0) { showToast('На депозите пусто'); return; }
+        state.bank += state.deposit; state.deposit = 0; persist(); updateHudStats(); renderPhoneBody(); sfxDing();
+      });
+
+      const p2p = document.createElement('div'); p2p.style.cssText = 'padding:9px;border-radius:13px;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.35)';
+      p2p.innerHTML = `<div style="font-size:12px;font-weight:900;color:#bae6fd;margin-bottom:6px">💸 Перевод другому игроку (с карты)</div>
+        <input id="p2pNick" class="reg-inp" placeholder="Ник игрока (например: Ермек)">
+        <input id="p2pAmt" class="reg-inp" type="number" inputmode="numeric" placeholder="Сумма в ₸">
+        <button id="p2pSend" class="sec-btn" style="border-color:#38bdf8;color:#bae6fd">Перевести деньги</button>`;
+      body.appendChild(p2p);
+      document.getElementById('p2pSend').addEventListener('click', async () => {
+        const tgt = (document.getElementById('p2pNick').value || '').trim().replace(/^@+/, '');
+        const amt = Math.floor(Number(document.getElementById('p2pAmt').value) || 0);
+        if (tgt.length < 2 || amt < 100) { showToast('Введи ник и сумму от 100 ₸'); return; }
+        if (state.bank < amt) { showToast('Недостаточно средств на карте!'); return; }
+        try {
+          const r = await fetch(`${SB_URL}/rest/v1/courier_players?nick_key=eq.${encodeURIComponent(tgt.toLowerCase())}&select=*`, { headers: sbHeaders() });
+          const rows = r.ok ? await r.json() : [];
+          if (!rows.length) { showToast(`Игрок @${tgt} не найден`); return; }
+          const rec = rows[0];
+          await fetch(`${SB_URL}/rest/v1/courier_players?nick_key=eq.${encodeURIComponent(rec.nick_key)}`, {
+            method: 'PATCH', headers: sbHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ wallet_kzt: (rec.wallet_kzt || 0) + amt })
+          });
+          state.bank -= amt; persist(); updateHudStats(); renderPhoneBody(); sfxWin();
+          showToast(`💸 Переведено ${amt} ₸ игроку @${rec.nick}!`);
+          fetch(`${SB_URL}/rest/v1/courier_chat`, {
+            method: 'POST', headers: sbHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ nick: 'БАНК 02', district: 'Алматы', message: `💸 @${state.nick || 'Курьер'} перевёл ${amt} ₸ игроку @${rec.nick}!` })
+          }).catch(() => {});
+        } catch (e) { showToast('Ошибка сети при переводе'); }
+      });
+
+    } else if (currentPhoneTab === 'atms') {
+      const sorted = ATMS.map(a => ({ ...a, dist: Math.round(distMeters(player.lng, player.lat, a.lng, a.lat)) })).sort((x, y) => x.dist - y.dist);
+      const list = document.createElement('div'); list.className = 'list-col';
+      sorted.forEach((a, i) => {
+        const row = document.createElement('div'); row.className = 'item-row';
+        row.innerHTML = `<div class="ir-top"><span>${i === 0 ? '⭐ ' : '🏧 '}${a.name}</span><span style="color:#38bdf8">${a.dist} м</span></div>`;
+        const nb = document.createElement('button'); nb.className = 'primary-btn'; nb.style.marginTop = '6px';
+        nb.textContent = '🧭 Проложить маршрут по дорогам'; nb.addEventListener('click', () => setAtmRoute(a));
+        row.appendChild(nb); list.appendChild(row);
+      });
+      body.appendChild(list);
+
+    } else if (currentPhoneTab === 'chat') {
+      body.innerHTML = `<div class="chat-feed" id="chatFeed"><div class="chat-msg">Загружаю чат...</div></div>
+        <div class="chat-input-row"><input id="chatInp" class="chat-inp" maxlength="160" placeholder="Напиши в общий чат Алматы..."><button id="chatSend" class="chat-send">➤</button></div>`;
+      const feed = document.getElementById('chatFeed');
+      const loadChat = async () => {
+        try {
+          const r = await fetch(`${SB_URL}/rest/v1/courier_chat?select=nick,district,message,created_at&order=created_at.desc&limit=35`, { headers: sbHeaders() });
+          if (r.ok) {
+            const rows = (await r.json()).reverse();
+            markChatRead(rows.length ? rows[rows.length - 1].created_at : '');
+            feed.innerHTML = rows.length ? '' : '<div class="chat-msg">Чат пуст!</div>';
+            rows.forEach(m => {
+              const d = document.createElement('div'); d.className = 'chat-msg';
+              const cr = (m.nick || '').toLowerCase() === topLeaderNick ? '👑 ' : '';
+              d.innerHTML = `<b style="color:#a3e635">${cr}@${m.nick}</b> <span style="color:#64748b;font-size:10px">(${m.district || 'Алматы'})</span>: ${m.message.replace(/</g, '&lt;')}`;
+              d.addEventListener('click', () => { if (m.nick && m.nick !== 'БАНК 02') openPlayerCard(m.nick); });
+              feed.appendChild(d);
+            });
+            feed.scrollTop = feed.scrollHeight;
+          }
+        } catch (e) { feed.innerHTML = '<div class="chat-msg">Чат работает на GitHub Pages и в Telegram.</div>'; }
+      };
+      loadChat();
+      const sendFn = async () => {
+        const inp = document.getElementById('chatInp'), txt = (inp.value || '').trim();
+        if (!txt) return; inp.value = '';
+        await fetch(`${SB_URL}/rest/v1/courier_chat`, {
+          method: 'POST', headers: sbHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ nick: state.nick || 'Курьер_02', district: state.district || 'Медеуский', message: txt })
+        }).catch(() => {});
+        sfxDing(); loadChat();
+      };
+      document.getElementById('chatSend').addEventListener('click', sendFn);
+      document.getElementById('chatInp').addEventListener('keydown', e => { if (e.key === 'Enter') sendFn(); });
+
+    } else if (currentPhoneTab === 'top') {
+      body.innerHTML = '<div class="list-col" id="topList"><div class="item-row">Загружаю рейтинг...</div></div>';
+      (async () => {
+        await syncCourierToCloud();
+        try {
+          const r = await fetch(`${SB_URL}/rest/v1/courier_players?select=nick,district,level,deliveries,wallet_kzt&order=deliveries.desc,xp.desc&limit=20`, { headers: sbHeaders() });
+          if (r.ok) {
+            const rows = await r.json();
+            const tl = document.getElementById('topList'); tl.innerHTML = '';
+            if (rows[0] && rows[0].nick) topLeaderNick = rows[0].nick.toLowerCase();
+            rows.forEach((p, idx) => {
+              const row = document.createElement('button'); row.className = 'item-row';
+              row.innerHTML = `<div class="ir-top"><span>${idx === 0 ? '👑' : (idx + 1) + '.'} @${p.nick}</span><span style="color:#a3e635">${(p.wallet_kzt || 0).toLocaleString('ru-RU')} ₸</span></div>
+                <div class="ir-meta">Ур. ${p.level || 1} • Доставок: ${p.deliveries || 0} • ${p.district || 'Алматы'}</div>`;
+              row.addEventListener('click', () => openPlayerCard(p.nick));
+              tl.appendChild(row);
+            });
+          }
+        } catch (e) {}
+      })();
+
+    } else if (currentPhoneTab === 'life') {
+      const wrap = document.createElement('div'); wrap.className = 'list-col';
+      const eat = document.createElement('button'); eat.className = 'item-row';
+      eat.innerHTML = '<div class="ir-top"><span>🌯 Поесть донер и чай</span><span style="color:#facc15">600 ₸</span></div><div class="ir-meta">+60% сытости и +50% энергии</div>';
+      eat.addEventListener('click', () => {
+        if (state.wallet < 600) { showToast('Нужно 600 ₸'); return; }
+        state.wallet -= 600; state.hunger = Math.min(100, state.hunger + 60); state.energy = Math.min(100, state.energy + 50);
+        persist(); updateHudStats(); sfxDing(); showToast('🌯 Вкусно поел!');
+      });
+      wrap.appendChild(eat); body.appendChild(wrap);
+    }
+  }
+
+  // ==================== LOGIN, HUD BUTTONS & CONTROLS ====================
+  function updateAccountUI() {
+    const logged = state.loggedIn && state.nick;
+    document.getElementById('accountBox').style.display = logged ? 'none' : 'block';
+    document.getElementById('loggedInBar').style.display = logged ? 'flex' : 'none';
+    if (logged) {
+      document.getElementById('loggedNick').textContent = '@' + state.nick;
+      document.getElementById('loggedDist').textContent = state.district + ' район';
+      document.getElementById('playStartBtn').textContent = '▶ Продолжить игру в Алматы';
+    } else {
+      document.getElementById('playStartBtn').textContent = '▶ Войти и поехать по Алматы';
+    }
+  }
+  function updateHudStats() {
+    document.getElementById('hudWallet').textContent = state.wallet.toLocaleString('ru-RU') + ' ₸';
+    document.getElementById('hudLevel').textContent = `УР. ${getLevel()}`;
+    document.getElementById('hudRating').textContent = `${(state.ratingSum / state.ratingCount).toFixed(1)} ★`;
+    document.getElementById('vEnergy').textContent = `⚡${Math.round(state.energy)}%`;
+    document.getElementById('vHunger').textContent = `🍔${Math.round(state.hunger)}%`;
+    document.getElementById('vFuel').textContent = `⛽${Math.round(state.fuel)}%`;
+  }
+  updateAccountUI(); updateHudStats();
+
+  document.getElementById('playStartBtn').addEventListener('click', async () => {
+    ensureAudio();
+    if (!state.loggedIn) {
+      const nick = (document.getElementById('regNick').value || '').trim().replace(/^@+/, '');
+      const pin = (document.getElementById('regPin').value || '').trim();
+      const dist = document.getElementById('regDistrict').value;
+      if (nick.length < 2 || pin.length < 4) { showToast('Введи ник (от 2 букв) и PIN (4 цифры)'); return; }
+      try {
+        const r = await fetch(`${SB_URL}/rest/v1/courier_players?nick_key=eq.${encodeURIComponent(nick.toLowerCase())}&select=*`, { headers: sbHeaders() });
+        if (r.ok) {
+          const rows = await r.json();
+          if (rows[0]) {
+            if (rows[0].pin && rows[0].pin !== pin) { showToast('Неверный PIN для этого ника!'); return; }
+            state.xp = rows[0].xp || state.xp; state.deliveries = rows[0].deliveries || state.deliveries;
+            state.wallet = Math.max(state.wallet, rows[0].wallet_kzt || 5000);
+          }
+        }
+      } catch (e) {}
+      state.nick = nick; state.pin = pin; state.district = dist; state.loggedIn = true;
+      persist(); syncCourierToCloud(); updateAccountUI(); updateHudStats();
+    }
+    document.getElementById('mainMenuOverlay').classList.add('hidden');
+    mode = 'play';
+    if (!activeOrder) openPhone('orders');
+  });
+
+  document.getElementById('logoutBtn').addEventListener('click', () => {
+    state.loggedIn = false; state.nick = ''; state.pin = ''; persist(); updateAccountUI();
+  });
+  document.getElementById('phoneBtn').addEventListener('click', () => openPhone('orders'));
+  document.getElementById('chatQuickBtn').addEventListener('click', () => openPhone('chat'));
+  document.getElementById('menuOrdersBtn').addEventListener('click', () => openPhone('orders'));
+  document.getElementById('menuChatBtn').addEventListener('click', () => openPhone('chat'));
+  document.getElementById('homeBtn').addEventListener('click', () => { mode = 'menu'; document.getElementById('mainMenuOverlay').classList.remove('hidden'); });
+
+  document.getElementById('satBtn').addEventListener('click', () => {
+    satOn = !satOn;
+    document.getElementById('satBtn').classList.toggle('active', satOn);
+    try { map.setLayoutProperty('esri-sat-layer', 'visibility', satOn ? 'visible' : 'none'); } catch (e) {}
+    showToast(satOn ? '🛰️ Включён спутниковый слой Алматы' : '🗺️ Включена 3D векторная карта');
+  });
+  document.getElementById('nightBtn').addEventListener('click', () => {
+    nightOn = !nightOn;
+    document.getElementById('nightBtn').classList.toggle('active', nightOn);
+    document.getElementById('map').style.filter = nightOn ? 'brightness(0.68) contrast(1.18) saturate(1.15)' : 'none';
+    showToast(nightOn ? '🌙 Ночной Алматы' : '☀️ Дневной Алматы');
+  });
+  document.getElementById('freeCamBtn').addEventListener('click', () => {
+    freeCam = !freeCam;
+    document.getElementById('freeCamBtn').classList.toggle('active', freeCam);
+    if (!freeCam) map.easeTo({ center: [player.lng, player.lat], zoom: 17.8, pitch: 70, bearing: player.bearing, duration: 400 });
+    showToast(freeCam ? '🗺️ Свободный обзор карты (вращай пальцами)' : '🛵 Камера вернулась за курьером');
+  });
+
+  document.getElementById('mountBtn').addEventListener('click', () => {
+    if (onBike) {
+      onBike = false; bikePos.lng = player.lng; bikePos.lat = player.lat; bikePos.bearing = player.bearing;
+      player.speedMps = 0;
+      document.getElementById('mountBtn').innerHTML = '<span>🚲</span><small>Сесть</small>';
+      document.getElementById('gasBtn').innerHTML = '<span>🚶</span><small>Идти</small>';
+      document.getElementById('brakeBtn').classList.add('ctrl-hidden');
+      document.getElementById('runBtn').classList.remove('ctrl-hidden');
+      showToast('🚶 Ты спешился! Кнопки «Идти» и «Бежать» активны.');
+    } else {
+      if (distMeters(player.lng, player.lat, bikePos.lng, bikePos.lat) > 25) {
+        showToast('Подойди ближе к своему транспорту (по оранжевой линии)!'); return;
+      }
+      onBike = true; player.lng = bikePos.lng; player.lat = bikePos.lat; player.bearing = bikePos.bearing;
+      document.getElementById('mountBtn').innerHTML = '<span>🚶</span><small>Спеш.</small>';
+      document.getElementById('gasBtn').innerHTML = '<span>⚡</span><small>ГАЗ</small>';
+      document.getElementById('brakeBtn').classList.remove('ctrl-hidden');
+      document.getElementById('runBtn').classList.add('ctrl-hidden');
+      keys.run = false;
+      showToast(`Сел на ${getVehicle().name}`);
+    }
+  });
+
+  document.getElementById('quickEatBtn').addEventListener('click', () => {
+    if (state.wallet < 600) { showToast('Нужно 600 ₸'); return; }
+    state.wallet -= 600; state.hunger = Math.min(100, state.hunger + 60); state.energy = Math.min(100, state.energy + 50);
+    persist(); updateHudStats(); document.getElementById('hungerAlert').classList.remove('show'); sfxDing();
+  });
+
+  document.getElementById('actionPrompt').addEventListener('click', () => {
+    const pb = document.getElementById('actionPrompt');
+    const m = pb.dataset.mode;
+    if (m === 'atm') openAtmModal(ATMS.find(a => a.name === pb.dataset.name));
+    else if (m === 'sto') openStoModal(STO_SPOTS.find(s => s.name === pb.dataset.name));
+    else if (m === 'order' && activeOrder) {
+      if (activeOrder.stage === 'pickup') {
+        activeOrder.stage = 'deliver'; sfxDing();
+        targetPinEl.classList.add('deliver'); targetPinEl.textContent = '🟢';
+        targetMarker.setLngLat([activeOrder.d.lng, activeOrder.d.lat]);
+        updateRealRoadRoute(activeOrder.d.lng, activeOrder.d.lat, '#a3e635');
+        showToast(`Заказ в сумке! Вези: ${activeOrder.d.name}`);
+      } else {
+        if (activeOrder.d.indoor) openApartmentModal();
+        else finalizeOrderPayout('street');
+      }
+    }
+  });
+
+  // Multi-touch bindings
   function bindHold(id, k) {
-    const el = document.getElementById(id); let pid = null;
-    const d = (e) => { e.preventDefault(); pid = e.pointerId; keys[k] = true; el.classList.add('active'); try { el.setPointerCapture(pid); } catch (_) {} };
+    const el = document.getElementById(id); if (!el) return; let pid = null;
+    const d = (e) => { e.preventDefault(); ensureAudio(); pid = e.pointerId; keys[k] = true; el.classList.add('active'); try { el.setPointerCapture(pid); } catch (_) {} };
     const u = (e) => { if (pid !== null && e.pointerId !== pid) return; e.preventDefault(); pid = null; keys[k] = false; el.classList.remove('active'); };
     el.addEventListener('pointerdown', d); el.addEventListener('pointerup', u); el.addEventListener('pointercancel', u); el.addEventListener('lostpointercapture', u);
   }
-  bindHold('btnL', 'left'); bindHold('btnR', 'right'); bindHold('btnG', 'gas'); bindHold('btnB', 'brake');
-  window.addEventListener('keydown', (e) => {
+  bindHold('steerLeftBtn', 'left'); bindHold('steerRightBtn', 'right');
+  bindHold('gasBtn', 'gas'); bindHold('brakeBtn', 'brake'); bindHold('revBtn', 'rev'); bindHold('runBtn', 'run');
+  window.addEventListener('keydown', e => {
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
     if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
     if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.gas = true;
-    if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.brake = true;
+    if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.rev = true;
+    if (e.code === 'Space') keys.brake = true;
   });
-  window.addEventListener('keyup', (e) => {
+  window.addEventListener('keyup', e => {
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
     if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
     if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.gas = false;
-    if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.brake = false;
+    if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.rev = false;
+    if (e.code === 'Space') keys.brake = false;
   });
 
-  // Real-time driving loop on Almaty WGS84 coordinates
-  let lastT = performance.now();
-  function loop(now) {
-    requestAnimationFrame(loop);
-    const dt = Math.min(0.05, (now - lastT) / 1000);
-    lastT = now;
-
-    if (driveMode) {
-      const targetSteer = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-      player.steer += (targetSteer - player.steer) * Math.min(1, dt * 8);
-      if (keys.brake) player.speedMps = Math.max(0, player.speedMps - 28 * dt);
-      else if (keys.gas) player.speedMps = Math.min(26, player.speedMps + 14 * dt);
-      else player.speedMps *= Math.max(0, 1 - dt * 2.5);
-
-      if (player.speedMps > 0.3 || Math.abs(targetSteer) > 0) {
-        player.bearing = (player.bearing + player.steer * 95 * dt + 360) % 360;
+  // Background unread chat poller
+  async function pollUnreadChat() {
+    try {
+      const r = await fetch(`${SB_URL}/rest/v1/courier_chat?select=nick,created_at&order=created_at.desc&limit=25`, { headers: sbHeaders() });
+      if (!r.ok) return;
+      const rows = await r.json(); if (!rows.length) { chatInitDone = true; return; }
+      const chatOpen = currentPhoneTab === 'chat' && !document.getElementById('phoneOverlay').classList.contains('hidden');
+      if (chatOpen || !chatInitDone) { markChatRead(rows[0].created_at); return; }
+      const me = (state.nick || '').toLowerCase();
+      let c = 0;
+      for (const row of rows) {
+        if (!row.created_at || row.created_at <= lastSeenChatTs) break;
+        if ((row.nick || '').toLowerCase() === me) continue;
+        c++;
       }
+      unreadChatCount = c; updateChatBadges();
+    } catch (e) {}
+  }
+  setTimeout(pollUnreadChat, 2000); setInterval(pollUnreadChat, 6000);
 
-      // Move in real meters on Earth's surface at Almaty's latitude (~43.24° N)
-      const rad = player.bearing * Math.PI / 180;
-      const distM = player.speedMps * dt;
-      const dLat = (Math.cos(rad) * distM) / 111320;
-      const dLng = (Math.sin(rad) * distM) / (111320 * Math.cos(player.lat * Math.PI / 180));
-      player.lat += dLat;
-      player.lng += dLng;
+  // ==================== MAIN SIMULATION LOOP ====================
+  let lastT = performance.now();
+  function tick(now) {
+    requestAnimationFrame(tick);
+    const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+    if (mode !== 'play') return;
 
-      courierMarker.setLngLat([player.lng, player.lat]);
-      map.jumpTo({ center: [player.lng, player.lat], bearing: player.bearing });
-      document.getElementById('speedPill').textContent = `${Math.round(player.speedMps * 3.6)} КМ/Ч`;
+    const v = getVehicle();
+    const isRunning = !onBike && keys.run && state.energy > 6;
+    const isBroken = onBike && state.vehicleDurability <= 0;
+    const isDry = onBike && v.id !== 'city_bike' && state.fuel <= 0;
+    const maxSp = (isBroken || isDry) ? 0 : (onBike ? v.maxSp : (isRunning ? 11.5 : 5.5)) * (state.energy <= 10 ? 0.55 : 1);
+
+    const tgtSteer = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    player.steer += (tgtSteer - player.steer) * Math.min(1, dt * 8.5);
+    if (onBike && keys.brake) {
+      player.speedMps = player.speedMps > 0 ? Math.max(0, player.speedMps - 34 * dt) : Math.min(0, player.speedMps + 34 * dt);
+    } else if (keys.gas || isRunning) {
+      player.speedMps = Math.min(maxSp, player.speedMps + (onBike ? v.accel : 14) * dt);
+    } else if (keys.rev) {
+      player.speedMps = Math.max(onBike ? -8 : -3.5, player.speedMps - 18 * dt);
+    } else {
+      player.speedMps *= Math.max(0, 1 - dt * 3.0);
+      if (Math.abs(player.speedMps) < 0.1) player.speedMps = 0;
     }
 
-    // Update GPS route line & check delivery arrival (< 45m)
-    const src = map.getSource('route-line');
-    if (src) {
-      src.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: [[player.lng, player.lat], [currentOrder.lng, currentOrder.lat]] } });
+    if (Math.abs(player.speedMps) > 0.25 || !onBike) {
+      player.bearing = (player.bearing + player.steer * (onBike ? 92 : 120) * dt * (player.speedMps >= -0.1 ? 1 : -1) + 360) % 360;
     }
-    const distToOrder = Math.round(haversineMeters(player.lng, player.lat, currentOrder.lng, currentOrder.lat));
-    document.getElementById('coordTxt').textContent = `${player.lat.toFixed(4)}° N, ${player.lng.toFixed(4)}° E • Реальный Алматы`;
-    document.getElementById('orderTitle').textContent = `📦 Доставить: ${currentOrder.name}`;
-    document.getElementById('orderSub').textContent = `Осталось: ${distToOrder} м • Оплата: +${currentOrder.pay.toLocaleString('ru-RU')} ₸`;
 
-    if (distToOrder < 45) {
-      wallet += currentOrder.pay;
-      deliveries += 1;
-      document.getElementById('walletTxt').textContent = `💰 ${wallet.toLocaleString('ru-RU')} ₸ • Доставок: ${deliveries}`;
-      showToast(`✅ Доставлено в ${currentOrder.name}! +${currentOrder.pay.toLocaleString('ru-RU')} ₸`);
-      pickNextOrder();
+    const rad = player.bearing * Math.PI / 180;
+    const dm = player.speedMps * dt;
+    player.lat += (Math.cos(rad) * dm) / 111320;
+    player.lng += (Math.sin(rad) * dm) / (111320 * Math.cos(player.lat * Math.PI / 180));
+
+    if (onBike) {
+      bikePos.lng = player.lng; bikePos.lat = player.lat; bikePos.bearing = player.bearing;
+      if (v.id !== 'city_bike' && Math.abs(player.speedMps) > 2) state.fuel = Math.max(0, state.fuel - dt * 0.22);
+      document.getElementById('bikeFindPill').classList.remove('show');
+      const bl = map.getSource('bike-line-src'); if (bl) bl.setData({ type: 'FeatureCollection', features: [] });
+    } else {
+      const db = Math.round(distMeters(player.lng, player.lat, bikePos.lng, bikePos.lat));
+      const bp = document.getElementById('bikeFindPill');
+      if (db > 15) { bp.textContent = `🚗 Мой транспорт: ${db} м`; bp.classList.add('show'); } else bp.classList.remove('show');
+      const bl = map.getSource('bike-line-src');
+      if (bl) bl.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: [[player.lng, player.lat], [bikePos.lng, bikePos.lat]] } });
+    }
+
+    state.hunger = Math.max(0, state.hunger - dt * 0.12);
+    if (state.hunger <= 25) {
+      state.energy = Math.max(0, state.energy - dt * 0.35);
+      document.getElementById('hungerAlert').classList.add('show');
+    } else document.getElementById('hungerAlert').classList.remove('show');
+
+    if (!freeCam) map.jumpTo({ center: [player.lng, player.lat], bearing: player.bearing });
+    document.getElementById('speedNum').textContent = String(Math.round(Math.abs(player.speedMps) * 3.6));
+    document.getElementById('locPill').textContent = `📍 ${player.lat.toFixed(4)}° N, ${player.lng.toFixed(4)}° E • Алматы`;
+    updateHudStats();
+
+    // Sergek speed camera (> 65 km/h)
+    if (onBike && Math.abs(player.speedMps) * 3.6 > 65) {
+      for (const sc of SERGEK_CAMS) {
+        if (distMeters(player.lng, player.lat, sc.lng, sc.lat) < 42 && now - sc.lastFine > 15000) {
+          sc.lastFine = now;
+          const fl = document.getElementById('sergekFlash'); fl.classList.add('show'); setTimeout(() => fl.classList.remove('show'), 220);
+          sfxHit();
+          if (state.bank >= 500) state.bank -= 500; else state.wallet = Math.max(0, state.wallet - 500);
+          persist(); showToast(`📸 ${sc.name}! Превышение скорости — штраф 500 ₸`);
+        }
+      }
+    }
+
+    // Active Order & POI Proximity Prompts
+    const pb = document.getElementById('actionPrompt');
+    let shown = false;
+    if (activeOrder) {
+      if (activeOrder.timeLeft > 0) activeOrder.timeLeft = Math.max(0, activeOrder.timeLeft - dt);
+      else activeOrder.lateSeconds += dt;
+      if (activeOrder.stage === 'deliver') activeOrder.foodTemp = Math.max(20, activeOrder.foodTemp - dt * 0.45);
+      const tgt = activeOrder.stage === 'pickup' ? activeOrder.p : activeOrder.d;
+      const d = Math.round(distMeters(player.lng, player.lat, tgt.lng, tgt.lat));
+      const ls = Math.floor(activeOrder.lateSeconds);
+      document.getElementById('obTop').textContent = `${activeOrder.stage === 'pickup' ? '🟠' : '🟢'} ${tgt.name} (${d} м)`;
+      document.getElementById('obSub').textContent = ls > 0
+        ? `⚠️ Опоздание ${ls}с (-${Math.min(Math.round(activeOrder.pay * 0.7), ls * 15)} ₸) • 🌡️${Math.round(activeOrder.foodTemp)}%`
+        : `${activeOrder.pay} ₸ • ⏱${Math.ceil(activeOrder.timeLeft)}с • 🌡️${Math.round(activeOrder.foodTemp)}%`;
+      if (activeOrder.stage === 'deliver' && ls >= 5 && !activeOrder.latePing) {
+        activeOrder.latePing = true;
+        showClientChat('😠 Клиент пишет...', 'Алло, ты что так опаздываешь?! Еда остынет!', true);
+      }
+      if (d < 52) {
+        pb.dataset.mode = 'order';
+        pb.textContent = activeOrder.stage === 'pickup' ? '📦 Забрать заказ' : (activeOrder.d.indoor ? '🏢 Зайти в подъезд' : '🤝 Передать клиенту');
+        pb.classList.add('show'); shown = true;
+      }
+    }
+    if (activeAtmTarget) {
+      const da = Math.round(distMeters(player.lng, player.lat, activeAtmTarget.lng, activeAtmTarget.lat));
+      document.getElementById('atmRouteText').textContent = `🏧 ${activeAtmTarget.name} (${da} м)`;
+      if (da < 45) { showToast('🏧 Ты у банкомата!'); setAtmRoute(null); }
+    }
+    if (!shown) {
+      const na = ATMS.find(a => distMeters(player.lng, player.lat, a.lng, a.lat) < 48);
+      const ns = STO_SPOTS.find(s => distMeters(player.lng, player.lat, s.lng, s.lat) < 55);
+      if (na) { pb.dataset.mode = 'atm'; pb.dataset.name = na.name; pb.textContent = '🏧 Открыть банкомат'; pb.classList.add('show'); }
+      else if (ns) { pb.dataset.mode = 'sto'; pb.dataset.name = ns.name; pb.textContent = '⛽ АЗС и СТО'; pb.classList.add('show'); }
+      else pb.classList.remove('show');
     }
   }
-  requestAnimationFrame(loop);
+  requestAnimationFrame(tick);
 })();
 </script>
 </body>
