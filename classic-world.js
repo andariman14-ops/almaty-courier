@@ -113,6 +113,15 @@ for(const b of data.buildings){if(b.render===false||b.minHeight>=2)continue;cons
 for(const q of segs){const r=q.r.width/2+6;indexBox(roadGrid,q,Math.min(q.a[0],q.b[0])-r,Math.min(q.a[1],q.b[1])-r,Math.max(q.a[0],q.b[0])+r,Math.max(q.a[1],q.b[1])+r);}
 const clearAt=q=>!(buildingGrid.get(cell(...q))||[]).some(b=>inPoly(q,b.polygon)&&!(b.holes||[]).some(h=>inPoly(q,h)));
 const farFromRoad=(q,clearance=1.2)=>!(roadGrid.get(cell(...q))||[]).some(({a,b,r})=>segmentDist(q[0],q[1],a,b)<r.width/2+clearance);
+const inside=(q,margin=0)=>q[0]>=lo[0]+margin&&q[0]<=hi[0]-margin&&q[1]>=lo[1]+margin&&q[1]<=hi[1]-margin;
+function safeFootprint(q,radius=.6){
+ if(!inside(q,radius+.5)||!farFromRoad(q,radius+.35)||!clearAt(q))return false;
+ // Sample the complete boundary as well as centre; radius covers the object horizontally.
+ for(let j=0;j<16;j++){const a=j*Math.PI/8;for(const k of [.5,1])if(!clearAt([q[0]+Math.cos(a)*radius*k,q[1]+Math.sin(a)*radius*k]))return false;}
+ return true;
+}
+const fixedProps=[];
+function reserveProp(q,radius,kind){if(!safeFootprint(q,radius))return false;fixedProps.push({x:q[0],z:q[1],radius,kind});return true;}
 const lamps=[],arms=[],heads=[],vergeTrees=[];
 for(const {a,b,r:rd} of segs){if(rd.width<10)continue;const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);if(l<8)continue;
  for(let u=6;u<l-4;u+=13){
@@ -120,11 +129,11 @@ for(const {a,b,r:rd} of segs){if(rd.width<10)continue;const dx=b[0]-a[0],dz=b[1]
    const off=side*(rd.width/2+3.4),q=[a[0]+dx*u/l-dz/l*off,a[1]+dz*u/l+dx/l*off];
    if(!clearAt(q)||!farFromRoad(q)||treePositions.some(p=>Math.hypot(q[0]-p[0],q[1]-p[1])<6))continue;
    vergeTrees.push(q);treePositions.push(q);
-   if(Math.round(u/13)%3===0){const t=[q[0]+dx/l*3,q[1]+dz/l*3];if(clearAt(t)&&farFromRoad(t)){lamps.push([t[0],3.9,t[1],.075,7.8,.075]);const angle=Math.atan2(-dz*side,dx*side);arms.push([t[0]+dz/l*side*.7,7.6,t[1]-dx/l*side*.7,.085,.085,1.7,angle]);heads.push([t[0]+dz/l*side*1.5,7.55,t[1]-dx/l*side*1.5,.35,.16,.65,angle]);}}
+   if(Math.round(u/13)%3===0){const t=[q[0]+dx/l*3,q[1]+dz/l*3];if(reserveProp(t,.22,"фонарь")){lamps.push([t[0],3.9,t[1],.075,7.8,.075]);const angle=Math.atan2(-dz*side,dx*side);arms.push([t[0]+dz/l*side*.7,7.6,t[1]-dx/l*side*.7,.085,.085,1.7,angle]);heads.push([t[0]+dz/l*side*1.5,7.55,t[1]-dx/l*side*1.5,.35,.16,.65,angle]);}}
   }
  }
 }
-const trees=V.trees(scene,treePositions.filter(q=>clearAt(q)&&farFromRoad(q,.2)).map(q=>[q[0],q[1],H(q[0],q[1])]));
+const safeTrees=treePositions.filter(q=>reserveProp(q,.32,"дерево"));const trees=V.trees(scene,safeTrees.map(q=>[q[0],q[1],H(q[0],q[1])]));
 const lampMetal=D.material(0x585f61,{metalness:.35,roughness:.5}),lampBulb=D.material(0xe5d8b9,{emissive:0xffbd6f,emissiveIntensity:0});luminous.push(lampBulb);
 for(const arr of [lamps,arms,heads])for(const a of arr)a[1]+=H(a[0],a[2]);
 D.inst(scene,new T.CylinderGeometry(1,1,1,6),lampMetal,lamps);D.inst(scene,new T.BoxGeometry(1,1,1),lampMetal,arms);D.inst(scene,new T.BoxGeometry(1,1,1),lampBulb,heads);
@@ -136,7 +145,7 @@ const localLights=[];for(let i=0;i<3;i++){const ll=new T.PointLight(0xffc180,1.6
 const headlight=new T.SpotLight(0xffefd2,3,30,Math.PI/6,.5,1.4);headlight.visible=false;scene.add(headlight,headlight.target);nightLights.push(headlight);
 
 
-const streets=S.city(scene,data,segs,H,clearAt,farFromRoad),shops=S.commerce(scene,data,segs,H,clearAt);
+const streets=S.city(scene,data,segs,H,clearAt,farFromRoad,safeFootprint),shops=S.commerce(scene,data,segs,H,clearAt);
 // Graph routing from actual shared OSM road vertices. A pilot delivery uses reachable road junctions.
 const graph=new Map(),verts=new Map();
 function edge(a,b){const ka=a.join(','),kb=b.join(',');verts.set(ka,a);verts.set(kb,b);if(!graph.has(ka))graph.set(ka,[]);graph.get(ka).push([kb,Math.hypot(a[0]-b[0],a[1]-b[1])]);}
@@ -189,14 +198,58 @@ const candidates=[];for(const s of reachable){const {a,b,r}=s,dx=b[0]-a[0],dz=b[
 function nearestPoint(x,z,street=null){let pool=street?candidates.filter(c=>c.s.r.name?.toLowerCase().includes(street)):candidates;if(!pool.length)pool=candidates;return pool.reduce((best,q)=>!best||Math.hypot(q.x-x,q.z-z)<Math.hypot(best.x-x,best.z-z)?q:best,null);}
 const spawn=nearestPoint(-149.7,-73.36,'достык')||nearestPoint(-149.7,-73.36);
 function relocate(o,{street=null,x=o.x*2.45,z=o.z*2.45}={}){const q=nearestPoint(x,z,street);if(q){o.x=q.x;o.z=q.z;}return o;}
+// All gameplay fixtures are placed off the union of every roadway, including junctions.
+function placeVerge(o,radius=.6,kind='точка',options={}){
+ const x=options.x??o.x*2.45,z=options.z??o.z*2.45,street=options.street||null;
+ const pool=reachable.map(s=>{const dx=s.b[0]-s.a[0],dz=s.b[1]-s.a[1],l=Math.hypot(dx,dz)||1,t=Math.max(0,Math.min(1,((x-s.a[0])*dx+(z-s.a[1])*dz)/(l*l)));return {s,dx:dx/l,dz:dz/l,l,t,d:segmentDist(x,z,s.a,s.b)+(street&&!s.r.name?.toLowerCase().includes(street)?45:0)};}).sort((a,b)=>a.d-b.d);
+ let best=null;
+ for(const v of pool){if(best&&v.d>best.score+20)break;if(v.l<2)continue;
+  const {s,dx,dz,l,t}=v;
+  for(const shift of [0,-3,3,-7,7,-12,12,-18,18]){
+   const u=Math.max(.04,Math.min(.96,t+shift/l)),px=s.a[0]+dx*l*u,pz=s.a[1]+dz*l*u;
+   for(const side of [-1,1])for(const extra of [.55,1.5,2.8,4.5]){
+    const off=s.r.width*.5+radius+extra,q=[px-dz*side*off,pz+dx*side*off];
+    if(!safeFootprint(q,radius))continue;
+    // Do not overlap other fixed fixtures or signal poles.
+    const occupied=[...fixedProps,...streets.propFootprints];
+    if(occupied.some(p=>Math.hypot(p.x-q[0],p.z-q[1])<p.radius+radius+.25))continue;
+    const score=Math.hypot(q[0]-x,q[1]-z)+(street&&!s.r.name?.toLowerCase().includes(street)?45:0);
+    if(!best||score<best.score)best={q,score,angle:Math.atan2(dx,dz),side};
+   }
+  }
+ }
+ if(!best)return false;
+ o.x=best.q[0];o.z=best.q[1];o.propAngle=best.angle;
+ reserveProp(best.q,radius,kind);return true;
+}
+
 function nearestStreet(x,z){let best=null,d=Infinity;for(const s of segs){if(!s.r.name)continue;const dd=segmentDist(x,z,s.a,s.b);if(dd<d){d=dd;best=s;}}return best?.r.name||'Городской проезд';}
 function paintMap(ctx,S,toM){ctx.strokeStyle='rgba(148,163,184,0.45)';ctx.lineWidth=Math.max(.6,S/125);ctx.beginPath();for(const {a,b} of segs){ctx.moveTo(toM(a[0]),toM(a[1]));ctx.lineTo(toM(b[0]),toM(b[1]));}ctx.stroke();}
 function atmosphere(state){day=state.timeOfDay;rain=state.rain&&state.season!=='winter';eco=state.gfx==='low';const season=state.season;sky.apply(day,season,state.rain);lighting.update(day,season,state.rain);D.grade(scene,renderer,sun,hemi,day,season,state.rain);weatherSurface();trees?.apply(season);if(trees?.foliage)trees.foliage.castShadow=!eco;terrainMesh.material.color.copy(D.linear(season==='winter'?0xe1e7e9:season==='autumn'?0xbbaa90:0xb0a99a));if(season==='winter')roadMat.color.setHex(0xcbd3d9);const night=day==='night',dusk=day==='evening';for(const m of luminous)m.emissiveIntensity=night?1.2:dusk?.25:0;for(const q of nightPools){q.visible=night||dusk;q.material.opacity=night?.62:.24;}for(const light of nightLights)light.visible=night||dusk;A.illumination(night,dusk);}
 let lastLights=0;
 function tick(dt,player){streets.update(dt);animateRain(dt);const px=player.x,pz=player.z,py=H(px,pz);headlight.position.set(px-Math.sin(player.angle)*1.8,py+.9,pz-Math.cos(player.angle)*1.8);headlight.target.position.set(px-Math.sin(player.angle)*18,H(px-Math.sin(player.angle)*18,pz-Math.cos(player.angle)*18),pz-Math.cos(player.angle)*18);lastLights+=dt;if(lastLights>.25&&day!=='day'){lastLights=0;const near=[...heads].sort((a,b)=>Math.hypot(a[0]-px,a[2]-pz)-Math.hypot(b[0]-px,b[2]-pz)).slice(0,3);near.forEach((a,i)=>localLights[i].position.set(a[0],a[1]-.3,a[2]));}}
 function newTrafficPath(){for(let i=0;i<40;i++){const p=newPath(nodes[Math.floor(random()*nodes.length)]);if(p&&p.length>40)return p;}return null;}
-function sidewalk(){for(let i=0;i<100;i++){const s=reachable[Math.floor(random()*reachable.length)],dx=s.b[0]-s.a[0],dz=s.b[1]-s.a[1],l=Math.hypot(dx,dz);if(l<12)continue;const off=(s.r.width*.5+1.8)*(random()<.5?-1:1),a=[s.a[0]-dz/l*off,s.a[1]+dx/l*off],b=[s.b[0]-dz/l*off,s.b[1]+dx/l*off];if([0,.25,.5,.75,1].every(t=>clearAt([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])))return {a,b,l};}return null;}
-return {H,lo,hi,segs,clearAt,relocate,nearestPoint,nearestStreet,paintMap,spawn,atmosphere,tick,streets,shops,newTrafficPath,pathPoint,newPath,alignVehicle,sidewalk,data};
+const walkPaths=[];
+function walkable(q){return inside(q,.7)&&clearAt(q)&&farFromRoad(q,.52);}
+function addWalk(a,b,mapped){
+ const l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<5||l>140)return;
+ // Split long segments into contiguous walkable stretches, rather than losing a whole sidewalk at crossings.
+ const steps=Math.ceil(l/1.25);let start=null;
+ for(let j=0;j<=steps;j++){const t=j/steps,q=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];const ok=walkable(q);
+  if(ok&&start===null)start=t;
+  if((!ok||j===steps)&&start!==null){const end=ok?t:(j-1)/steps,span=(end-start)*l;if(span>=7){const p=[a[0]+(b[0]-a[0])*start,a[1]+(b[1]-a[1])*start],v=[a[0]+(b[0]-a[0])*end,a[1]+(b[1]-a[1])*end];walkPaths.push({a:p,b:v,l:span,mapped,mid:[(p[0]+v[0])/2,(p[1]+v[1])/2]});}start=null;}
+ }
+}
+for(const rd of roads.filter(r=>!r.drive&&['footway','pedestrian','path'].includes(r.kind)))for(const [a,b] of rd.segments)addWalk(a,b,true);
+for(const {a,b,r} of segs){const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);if(l<9||r.width<4.2)continue;
+ for(const side of [-1,1]){const off=(r.width*.5+1.8)*side,nx=-dz/l,nz=dx/l;addWalk([a[0]+nx*off,a[1]+nz*off],[b[0]+nx*off,b[1]+nz*off],false);}
+}
+function sidewalk(origin=null,min=0,max=Infinity,avoid=[]){
+ const choices=walkPaths.filter(p=>{const d=origin?Math.hypot(p.mid[0]-origin.x,p.mid[1]-origin.z):0;return d>=min&&d<=max&&!avoid.includes(p);});
+ if(!choices.length)return null;
+ return choices[Math.floor(random()*choices.length)];
+}
+return {H,lo,hi,segs,clearAt,farFromRoad,safeFootprint,fixedProps,walkable,walkPaths,placeVerge,relocate,nearestPoint,nearestStreet,paintMap,spawn,atmosphere,tick,streets,shops,newTrafficPath,pathPoint,newPath,alignVehicle,sidewalk,data};
 }
 root.AlmatyClassicWorld={build};
 })(window);

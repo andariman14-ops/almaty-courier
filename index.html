@@ -13,9 +13,9 @@
 <script src="geo-terrain.js"></script>
 <script src="landmarks.js"></script>
 <script src="vehicles.js"></script>
-<script src="street-life.js"></script>
+<script src="street-life.js?v=9.19"></script>
 <script src="geo/expanded-data.js"></script>
-<script src="classic-world.js"></script>
+<script src="classic-world.js?v=9.19"></script>
 <script src="geo-online-config.js"></script>
 <script src="geo-online.js"></script>
 <style>
@@ -527,7 +527,7 @@
   <!-- MAIN SCREEN OVERLAY -->
   <div class="overlay" id="mainMenuOverlay">
     <div class="card">
-      <div class="brand-tag">ALMATY COURIER • REALISM 3D • v9.18 • CLASSIC</div>
+      <div class="brand-tag">ALMATY COURIER • REALISM 3D • v9.19 • CLASSIC</div>
       <h1>ALMATY COURIER</h1>
       <p class="sub">Игровая модель Алматы: 14 видов транспорта от велосипеда до авто, тюнинг, 30 уровней, сюжет, жильё, 4 сезона, достижения и собственная логистическая компания!</p>
 
@@ -1502,9 +1502,16 @@
 
   // The real city replaces all old block meshes; order coordinates are playable locations within the pilot area.
   const mapLocations=arr=>arr.forEach(o=>world.relocate(o));
-  mapLocations(PICKUPS);mapLocations(DROPOFFS);mapLocations(ALMATY_LANDMARKS);
-  world.relocate(DROPOFFS[0],{x:-115,z:-84,street:'достык'});
-  world.relocate(DROPOFFS[1],{x:-68,z:36,street:'достык'});
+  // Gameplay targets on the roadside rather than the traffic lane; original names/rewards unchanged.
+  function placeFixture(o,radius,kind,options={}) {
+    if(world.placeVerge(o,radius,kind,options)){o.propRadius=radius;o.propScale=1;return true;}
+    if(world.placeVerge(o,Math.min(radius,1.4),kind,options)){o.propRadius=Math.min(radius,1.4);o.propScale=o.propRadius/radius;return true;}
+    // Preserve a reachable game target, but never render a solid obstacle in a traffic lane.
+    world.relocate(o,options);o.propScale=0;return false;
+  }
+  PICKUPS.forEach(o=>placeFixture(o,.7,'выдача заказа'));
+  DROPOFFS.forEach((o,i)=>placeFixture(o,o.barrier?3.2:.8,o.barrier?'шлагбаум':'клиент',i===0?{x:-115,z:-84,street:'достык'}:i===1?{x:-68,z:36,street:'достык'}:{}));
+  mapLocations(ALMATY_LANDMARKS);
   world.relocate(ALMATY_LANDMARKS[0],{x:-68,z:-84});
   world.relocate(ALMATY_LANDMARKS[1],{x:-68,z:36});
   // ==================== FULL 3D .GLB REALISM + FULLSCREEN MAP + 4 SEASONS ENGINE (v9.9) ====================
@@ -1823,10 +1830,10 @@
     if (GLB_PROTOS.fuel_pump && !window._pumpsPlaced) {
       window._pumpsPlaced = true;
       STO_SPOTS.forEach(s => {
-        [-1.8, 1.8].forEach(ox => {
-          const pm = GLB_PROTOS.fuel_pump.clone(true);
-          pm.position.set(s.x+ox,H(s.x+ox,s.z)+.05,s.z);
-          scene.add(pm);
+        if(!s.propScale)return;
+        [-1.8,1.8].forEach(ox=>{
+          const pm=GLB_PROTOS.fuel_pump.clone(true),a=s.propAngle||0,x=s.x+Math.cos(a)*ox*s.propScale,z=s.z-Math.sin(a)*ox*s.propScale;
+          pm.position.set(x,H(x,z)+.05,z);pm.rotation.y=a;pm.scale.multiplyScalar(s.propScale);scene.add(pm);
         });
       });
     }
@@ -1873,17 +1880,7 @@
   function upgradeCharactersAndCityGLB() {
     const pedPool = ['male1', 'female1', 'male2', 'female2'].filter(k => !!GLB_RIGS[k]);
     if (pedPool.length) {
-      peds.forEach((p, idx) => {
-        const k = pedPool[idx % pedPool.length];
-        if (!GLB_RIGS[k] || p.glbKey === k) return;
-        p.glbKey = k;
-        while (p.mesh.children.length) p.mesh.remove(p.mesh.children[0]);
-        const ac = createAnimatedChar(k, 'walk', true);
-        if (ac) {
-          p.animChar = ac;
-          p.mesh.add(ac.group);
-        }
-      });
+      maintainPedDetail(true);
       applyCourierGlbToFootAndRider();
     }
     if (false && GLB_PROTOS.large_building && !window._lbPlaced) {
@@ -2046,8 +2043,9 @@
     { name: 'Банкомат (Толе би / Абылай хана)', x: -31, z: -49 },
     { name: 'Банкомат (Аль-Фараби / Нурлы Тау)', x: 49, z: 111 }
   ];
-  mapLocations(ATMS);
+  ATMS.forEach(o=>placeFixture(o,2.3,"банкомат"));
   ATMS.forEach(a => {
+    if(!a.propScale)return;
     const g = new THREE.Group();
     const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.5, 1.1), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.5, roughness: 0.3 }));
     body.position.y = 1.25; body.castShadow = true; g.add(body);
@@ -2057,7 +2055,7 @@
     topSign.position.set(0, 2.75, 0); g.add(topSign);
     const pad = new THREE.Mesh(new THREE.RingGeometry(1.6, 2.2, 18), new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide }));
     pad.rotation.x = -Math.PI / 2; pad.position.y = 0.12; g.add(pad);
-    g.position.set(a.x, H(a.x,a.z), a.z);
+    g.position.set(a.x,H(a.x,a.z),a.z);g.rotation.y=a.propAngle||0;g.scale.setScalar(a.propScale);
     scene.add(g);
   });
 
@@ -2095,8 +2093,9 @@
     { name: 'АЗС Helios & СТО (пр. Абая)', x: -112, z: -48 },
     { name: 'АЗС Royal & СТО (Аль-Фараби)', x: 112, z: 112 }
   ];
-  mapLocations(STO_SPOTS);
+  STO_SPOTS.forEach(o=>placeFixture(o,5.1,"АЗС и СТО"));
   STO_SPOTS.forEach(s => {
+    if(!s.propScale)return;
     const g = new THREE.Group();
     const canopy = new THREE.Mesh(new THREE.BoxGeometry(8, 0.5, 5), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 }));
     canopy.position.y = 4.2; canopy.castShadow = true; g.add(canopy);
@@ -2108,7 +2107,7 @@
     pump.position.set(0, 1.0, 0); g.add(pump);
     const sign = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.7, 0.3), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
     sign.position.set(0, 4.7, 2.55); g.add(sign);
-    g.position.set(s.x, H(s.x,s.z), s.z);
+    g.position.set(s.x,H(s.x,s.z),s.z);g.rotation.y=s.propAngle||0;g.scale.setScalar(s.propScale);
     scene.add(g);
   });
 
@@ -2118,8 +2117,9 @@
     { name: 'Сергек (пр. Достык)', x: 68, z: 0, lastFine: 0 },
     { name: 'Сергек (пр. Аль-Фараби)', x: -68, z: 68, lastFine: 0 }
   ];
-  mapLocations(SERGEK_CAMS);
+  SERGEK_CAMS.forEach(o=>placeFixture(o,.63,"камера Сергек"));
   SERGEK_CAMS.forEach(sc => {
+    if(!sc.propScale)return;
     const g = new THREE.Group();
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 6.2, 8), new THREE.MeshStandardMaterial({ color: 0x94a3b8 }));
     pole.position.y = 3.1; g.add(pole);
@@ -2127,7 +2127,7 @@
     box.position.y = 6.1; g.add(box);
     const lens = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
     lens.position.set(0, 6.1, 0.28); g.add(lens);
-    g.position.set(sc.x, H(sc.x,sc.z), sc.z);
+    g.position.set(sc.x,H(sc.x,sc.z),sc.z);g.rotation.y=sc.propAngle||0;g.scale.setScalar(sc.propScale);
     scene.add(g);
   });
 
@@ -2173,10 +2173,11 @@
     const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.2, 0.2), new THREE.MeshBasicMaterial({ color: 0xffffff }));
     stripe.position.set(-0.9, 1.15, 0); g.add(stripe);
     const stripe2 = stripe.clone(); stripe2.position.set(1.2, 1.15, 0); g.add(stripe2);
-    const bx=d.x-4.2,bz=d.z-4.2;
-    g.position.set(bx,H(bx,bz),bz);
+    if(!d.propScale)return;
+    const bx=d.x,bz=d.z;
+    g.position.set(bx,H(bx,bz),bz);g.rotation.y=d.propAngle||0;g.scale.setScalar(d.propScale);
     scene.add(g);
-    barriers.push({ x: d.x - 4.2, z: d.z - 4.2 });
+    barriers.push({x:bx,z:bz,radius:3*d.propScale});
   });
 
   // Glowing 3D Beacon + NPC Client waiting at Dropoff!
@@ -2322,13 +2323,41 @@
       world.alignVehicle(mesh,q.x,q.z,q.a);scene.add(mesh);
       aiCars.push({mesh,model,path,d,x:q.x,z:q.z,dx:q.dx,dz:q.dz,horiz:Math.abs(q.dx)>Math.abs(q.dz),dir:Math.sign(Math.abs(q.dx)>Math.abs(q.dz)?q.dx:q.dz)||1,sp:7+Math.random()*4});
     }
-    for(let i=0;i<16;i++){const walk=world.sidewalk();if(!walk)continue;
-      const g=new THREE.Group(),color=cols[i%cols.length];
-      const b=new THREE.Mesh(new THREE.CylinderGeometry(.20,.24,.65,9),D.material(color));b.position.y=1.14;g.add(b);
-      const legs=new THREE.Mesh(new THREE.BoxGeometry(.38,.72,.22),D.material(0x263746));legs.position.y=.39;g.add(legs);
-      const head=new THREE.Mesh(new THREE.SphereGeometry(.16,10,10),D.material(0xd8af90));head.position.y=1.65;g.add(head);
-      const t=Math.random(),x=walk.a[0]+(walk.b[0]-walk.a[0])*t,z=walk.a[1]+(walk.b[1]-walk.a[1])*t;
-      g.position.set(x,H(x,z),z);scene.add(g);peds.push({mesh:g,walk,t,x,z,dir:i%3?1:-1,sp:1.1+Math.random()*.7});
+    const used=[],palette=[0x536c83,0xd8a98f,0x557a68,0x99583f,0x4a4856,0xb5a47b,0x384856,0xc0cacc];
+    // 56 pedestrians across the district; at least the first 24 are near the starting avenue.
+    for(let i=0;i<56;i++){
+      const walk=(i<24?world.sidewalk(player,8,115,used):world.sidewalk(null,0,Infinity,used))||world.sidewalk(null,0,Infinity,used);
+      if(!walk)continue;used.push(walk);
+      const g=new THREE.Group(),fallback=new THREE.Group(),color=palette[i%palette.length],skin=[0xd9ad8f,0xb48258,0xe2bc9c,0xcb9470][i%4];
+      const bodyMat=D.material(color),skinMat=D.material(skin),pantsMat=D.material([0x27333f,0x444c55,0x857d72][i%3]),shoeMat=D.material(0x25282a);
+      const body=new THREE.Mesh(new THREE.CylinderGeometry(.19,.23,.53,8),bodyMat);body.position.y=1.19;fallback.add(body);
+      const head=new THREE.Mesh(new THREE.SphereGeometry(.145,9,7),skinMat);head.position.y=1.67;fallback.add(head);
+      const hair=new THREE.Mesh(new THREE.SphereGeometry(.15,8,6,0,Math.PI*2,0,Math.PI*.62),D.material([0x282522,0x4d382a,0x746151][i%3]));hair.position.y=1.71;fallback.add(hair);
+      const limbs=[];
+      for(const side of [-1,1]){
+        const leg=new THREE.Group();leg.position.set(side*.10,.92,0);const thigh=new THREE.Mesh(new THREE.CylinderGeometry(.082,.069,.7,7),pantsMat);thigh.position.y=-.35;leg.add(thigh);const shoe=new THREE.Mesh(new THREE.BoxGeometry(.16,.12,.25),shoeMat);shoe.position.set(0,-.755,.03);leg.add(shoe);fallback.add(leg);limbs.push(leg);
+        const arm=new THREE.Group();arm.position.set(side*.24,1.38,0);const sleeve=new THREE.Mesh(new THREE.CylinderGeometry(.06,.056,.42,7),bodyMat);sleeve.position.y=-.21;arm.add(sleeve);const hand=new THREE.Mesh(new THREE.SphereGeometry(.055,6,5),skinMat);hand.position.y=-.45;arm.add(hand);fallback.add(arm);limbs.push(arm);
+      }
+      fallback.scale.setScalar(.94+(i%5)*.035);g.add(fallback);
+      const t=.12+Math.random()*.76,x=walk.a[0]+(walk.b[0]-walk.a[0])*t,z=walk.a[1]+(walk.b[1]-walk.a[1])*t;
+      g.position.set(x,H(x,z),z);scene.add(g);peds.push({mesh:g,fallback,limbs,walk,t,x,z,dir:i%3?1:-1,sp:1.05+Math.random()*.6,phase:Math.random()*6.28,index:i});
+    }
+  }
+
+  let pedRefresh=0;
+  function maintainPedDetail(force=false){
+    const detailBudget=state.gfx==='high'?10:state.gfx==='medium'?7:4;
+    const pool=['male1','female1','male2','female2'].filter(k=>GLB_RIGS[k]);
+    const ordered=[...peds].sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z));
+    const detailed=new Set(pool.length?ordered.filter(p=>Math.hypot(p.x-player.x,p.z-player.z)<60).slice(0,detailBudget):[]);
+    for(const p of peds){
+      if(p.animChar&&!detailed.has(p)){p.animChar.mixer.stopAllAction();p.mesh.remove(p.animChar.group);p.animChar=null;p.fallback.visible=true;}
+      if(!p.animChar&&detailed.has(p)){const ac=createAnimatedChar(pool[p.index%pool.length],'walk',true);if(ac){p.animChar=ac;p.fallback.visible=false;p.mesh.add(ac.group);}}
+    }
+    const near=ordered.filter(p=>Math.hypot(p.x-player.x,p.z-player.z)<115).length;
+    // Recycle only pedestrians well beyond render distance, placing new walkers ahead on safe sidewalks.
+    if(near<16){const far=ordered.filter(p=>Math.hypot(p.x-player.x,p.z-player.z)>190).reverse();let changed=0;
+      for(const p of far){if(changed>=Math.min(5,16-near))break;const walk=world.sidewalk(player,48,107,peds.map(o=>o.walk));if(!walk)break;p.walk=walk;p.t=.2+Math.random()*.6;p.x=walk.a[0]+(walk.b[0]-walk.a[0])*p.t;p.z=walk.a[1]+(walk.b[1]-walk.a[1])*p.t;p.mesh.position.set(p.x,H(p.x,p.z),p.z);p.mesh.visible=false;changed++;}
     }
   }
 
@@ -2635,7 +2664,8 @@
       sfxDing(); haptic('medium');
       beacon.position.set(activeOrder.d.x,H(activeOrder.d.x,activeOrder.d.z),activeOrder.d.z);
       bBeam.material.color.setHex(0x22c55e); bRing.material.color.setHex(0x22c55e);
-      clientNpc.position.set(activeOrder.d.x+2.5,H(activeOrder.d.x+2.5,activeOrder.d.z+2.5),activeOrder.d.z+2.5);
+      const dest=activeOrder.d,beside=[[dest.x+1.8,dest.z],[dest.x-1.8,dest.z],[dest.x,dest.z+1.8],[dest.x,dest.z-1.8]].find(q=>world.walkable(q))||[dest.x,dest.z];
+      clientNpc.position.set(beside[0],H(beside[0],beside[1]),beside[1]);
       clientNpc.visible = true;
       showToast(`Заказ в сумке! Вези клиенту: ${activeOrder.d.name}`);
       const cMsg = activeOrder.d.barrier
@@ -3443,24 +3473,21 @@
       }
       c.model.update(stopped?0:c.sp,0,dt);
     }
-    for (const p of peds) {
-      const dxP = p.x - player.x;
-      const dzP = p.z - player.z;
-      const distP = Math.hypot(dxP, dzP);
-      if (onBike && Math.abs(player.speed) > 4 && distP < 3.4) {
-        const nxP = dxP / Math.max(0.1, distP);
-        const nzP = dzP / Math.max(0.1, distP);
-        p.x += nxP * 5.8 * dt;
-        p.z += nzP * 5.8 * dt;
-        p.mesh.rotation.y = Math.atan2(nxP, nzP);
-        if (p.animChar) { p.animChar.play('run'); p.animChar.mixer.update(dt * 1.25); p.mesh.position.y = 0; }
-        else { p.mesh.position.y = Math.abs(Math.sin(performance.now() * 0.02)) * 0.25; }
-      } else {
-        p.mesh.position.y = 0;
-        if (p.animChar) { p.animChar.play('walk'); p.animChar.mixer.update(dt); }
-        p.t+=p.dir*p.sp*dt/p.walk.l;if(p.t<0||p.t>1){p.dir*=-1;p.t=Math.max(0,Math.min(1,p.t));}p.x=p.walk.a[0]+(p.walk.b[0]-p.walk.a[0])*p.t;p.z=p.walk.a[1]+(p.walk.b[1]-p.walk.a[1])*p.t;p.mesh.rotation.y=Math.atan2((p.walk.b[0]-p.walk.a[0])*p.dir,(p.walk.b[1]-p.walk.a[1])*p.dir);
-      }
+    pedRefresh+=dt;if(pedRefresh>.85){pedRefresh=0;maintainPedDetail();}
+    for(const p of peds){
+      const dxP=p.x-player.x,dzP=p.z-player.z,distP=Math.hypot(dxP,dzP);
+      const panic=onBike&&Math.abs(player.speed)>4&&distP<3.4;
+      if(panic){const wx=p.walk.b[0]-p.walk.a[0],wz=p.walk.b[1]-p.walk.a[1];p.dir=(dxP*wx+dzP*wz)>=0?1:-1;}
+      const speed=panic?Math.max(p.sp,3.1):p.sp;
+      p.t+=p.dir*speed*dt/p.walk.l;if(p.t<0||p.t>1){p.dir*=-1;p.t=Math.max(0,Math.min(1,p.t));}
+      p.x=p.walk.a[0]+(p.walk.b[0]-p.walk.a[0])*p.t;p.z=p.walk.a[1]+(p.walk.b[1]-p.walk.a[1])*p.t;
+      p.mesh.rotation.y=Math.atan2((p.walk.b[0]-p.walk.a[0])*p.dir,(p.walk.b[1]-p.walk.a[1])*p.dir);
       p.mesh.position.set(p.x,H(p.x,p.z),p.z);
+      p.mesh.visible=distP<(state.gfx==='low'?105:145);
+      if(p.mesh.visible){
+        if(p.animChar){p.animChar.play(panic?'run':'walk');p.animChar.mixer.update(dt);}
+        else{p.phase+=dt*(panic?11:6.7);const swing=Math.sin(p.phase)*.52;p.limbs[0].rotation.x=swing;p.limbs[1].rotation.x=-swing*.7;p.limbs[2].rotation.x=-swing;p.limbs[3].rotation.x=swing*.7;}
+      }
     }
     if (beacon.visible) bRing.scale.setScalar(1 + Math.sin(performance.now() * 0.006) * 0.14);
 
@@ -3628,9 +3655,10 @@
       const pedR = onBike ? 1.45 : 1.05;
       if (Math.hypot(nx - p.x, nz - p.z) < pedR) {
         hitPed = true;
-        const pushAng = Math.atan2(p.x - player.x, p.z - player.z);
-        p.x += Math.sin(pushAng) * 1.4;
-        p.z += Math.cos(pushAng) * 1.4;
+        // Keep avoidance on the same safe walking path, not in a traffic lane.
+        const wx=p.walk.b[0]-p.walk.a[0],wz=p.walk.b[1]-p.walk.a[1];
+        p.dir=((p.x-player.x)*wx+(p.z-player.z)*wz)>=0?1:-1;
+        p.t=Math.max(0,Math.min(1,p.t+p.dir*1.4/p.walk.l));p.x=p.walk.a[0]+wx*p.t;p.z=p.walk.a[1]+wz*p.t;
         player.speed *= 0.25;
         sfxHit(); haptic('medium');
         showNpcShout(PED_SHOUTS[Math.floor(Math.random() * PED_SHOUTS.length)], false);
@@ -3641,7 +3669,7 @@
     let hitBarrier = false;
     if (onBike) {
       for (const b of barriers) {
-        if (Math.hypot(nx - b.x, nz - b.z) < 3.0) {
+        if (Math.hypot(nx - b.x, nz - b.z) < b.radius) {
           hitBarrier = true;
           player.speed = -2.5;
           sfxHit();
@@ -4091,7 +4119,7 @@
     resize();
     lastT = performance.now();
     requestAnimationFrame(loop);
-    if(previewMode) window.visualQA={renderer,scene,camera,player,state,cityFill,world,aiCars,peds,keys,availableOrders:()=>availableOrders,acceptOrder,handleAction,toggleMount,openPhone,renderPhoneBody,get activeOrder(){return activeOrder},get onBike(){return onBike},get mode(){return mode},PICKUPS,DROPOFFS, ATMS,STO_SPOTS};
+    if(previewMode) window.visualQA={renderer,scene,camera,player,state,cityFill,world,aiCars,peds,keys,availableOrders:()=>availableOrders,acceptOrder,handleAction,toggleMount,openPhone,renderPhoneBody,get activeOrder(){return activeOrder},get onBike(){return onBike},get mode(){return mode},PICKUPS,DROPOFFS, ATMS,STO_SPOTS,SERGEK_CAMS,barriers};
   };
 })();
 </script>

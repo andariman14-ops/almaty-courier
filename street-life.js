@@ -7,11 +7,13 @@ const T=THREE,V=AlmatyVisuals,D=AlmatyDetail,M=D.material;
 function project(p,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1,t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/(l*l)));return{x:a[0]+dx*t,z:a[1]+dz*t,d:Math.hypot(p[0]-a[0]-dx*t,p[1]-a[1]-dz*t),dx:dx/l,dz:dz/l,l,t};}
 function nearest(p,segs,minWidth=0){let v=null;for(const s of segs){if(s.r.width<minWidth)continue;let q=project(p,s.a,s.b);if(!v||q.d<v.d)v={...q,s};}return v;}
 function texture(text,bg='#225887',fg='#fff',w=512,h=128){const c=document.createElement('canvas');c.width=w;c.height=h;let x=c.getContext('2d');x.fillStyle=bg;x.fillRect(0,0,w,h);x.fillStyle=fg;x.textAlign='center';x.textBaseline='middle';x.font='bold '+Math.min(h*.53,w/(text.length*.58))+'px system-ui,sans-serif';x.fillText(text,w/2,h/2,w-16);const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;return t;}
-function city(scene,data,segs,H,clearAt,farFromRoad){
+function city(scene,data,segs,H,clearAt,farFromRoad,safeFootprint=(q,r)=>clearAt(q)&&farFromRoad(q,r+.35)){
  const r=V.rng(429),poles=[],housings=[],backs=[],stripePts=[],stripeIdx=[],white=M(0xefe9d5,{roughness:.87,side:T.DoubleSide}),metal=M(0x596063,{roughness:.7,metalness:.42}),black=M(0x24292b,{roughness:.85}),paving=M(0xa8a59d),bench=M(0x927352,{roughness:.92}),glass=M(0x91b7c9,{roughness:.25,transparent:true,opacity:.35,side:T.DoubleSide,depthWrite:false}),blue=M(0x2872aa),roof=M(0x697d88,{metalness:.4,roughness:.6});
  const signalMats=[M(0x481b18,{emissive:0xff2a15,emissiveIntensity:0}),M(0x4e431a,{emissive:0xffb124,emissiveIntensity:0}),M(0x174b29,{emissive:0x34ff66,emissiveIntensity:0})];
- const signalObjs=[],signals=[],crossings=[],stops=[],benches=[],shelterLegs=[],shelterRoofs=[],glassPanels=[],bins=[],signs=[];
+ const signalObjs=[],signals=[],crossings=[],stops=[],benches=[],shelterLegs=[],shelterRoofs=[],glassPanels=[],bins=[],signs=[],propFootprints=[];
  const quad=(x,z,dx,dz,along,across,y=.229)=>{let nx=-dz,nz=dx,k=stripePts.length/3;for(const [u,v] of [[-along/2,-across/2],[-along/2,across/2],[along/2,-across/2],[along/2,across/2]]){let px=x+dx*u+nx*v,pz=z+dz*u+nz*v;stripePts.push(px,H(px,pz)+y,pz);}stripeIdx.push(k,k+2,k+1,k+1,k+2,k+3);};
+ function register(x,z,radius,kind){if(!safeFootprint([x,z],radius))return false;propFootprints.push({x,z,radius,kind});return true;}
+ function roadside(q,side,radius,kind,preferred=1.1){const {x,z,dx,dz,s}=q,nx=-dz,nz=dx,w=s.r.width;for(const shift of [0,-2.5,2.5,-5,5,-8,8,-12,12])for(const extra of [preferred,preferred+1.2,preferred+2.8]){const off=w*.5+Math.max(radius+.5,extra),px=x+dx*shift+nx*side*off,pz=z+dz*shift+nz*side*off;if(propFootprints.some(v=>Math.hypot(v.x-px,v.z-pz)<v.radius+radius+.25))continue;if(register(px,pz,radius,kind))return [px,pz];}return null;}
  function poleAt(x,z,y=3){poles.push([x,H(x,z)+y/2,z,.07,y,.07]);}
  function box(x,y,z,a,b,c,m,angle=0){let o=new T.Mesh(new T.BoxGeometry(a,b,c),m);o.position.set(x,y,z);o.rotation.y=angle;scene.add(o);return o;}
  function sign(x,z,h,txt,angle,w=1.7,hh=.37){const mat=new T.MeshBasicMaterial({map:texture(txt),side:T.FrontSide}),g=new T.PlaneGeometry(w,hh);for(const side of [-1,1]){let q=new T.Mesh(g,mat);q.position.set(x+Math.sin(angle)*side*.012,H(x,z)+h,z+Math.cos(angle)*side*.012);q.rotation.y=angle+(side<0?Math.PI:0);scene.add(q);signs.push(q);}}
@@ -23,14 +25,14 @@ function city(scene,data,segs,H,clearAt,farFromRoad){
    for(let v=-w/2+.45;v<w/2-.20;v+=1.08)quad(x+nx*v,z+nz*v,dx,dz,3.2,.51,.245);
    if(o.signal){for(const d of [-1,1])quad(x+dx*d*3.2,z+dz*d*3.2,dx,dz,.20,w*.88,.25);}
    // Blue crossing signs on both verges.
-   if(w>=6)for(const side of [-1,1]){let px=x+nx*side*(w/2+1),pz=z+nz*side*(w/2+1);if(!clearAt([px,pz]))continue;poleAt(px,pz,2.6);sign(px,pz,2.45,'▲',ry,.50,.49);}
+   if(w>=6)for(const side of [-1,1]){const pos=roadside(q,side,.55,'знак перехода');if(!pos)continue;const [px,pz]=pos;poleAt(px,pz,2.6);sign(px,pz,2.45,'▲',ry,.50,.49);}
   }
   if(o.kind==='traffic_signals'&&q.d<14){
    const axis=Math.abs(dx)>Math.abs(dz)?0:1;
    // Own clocks synchronize by approach orientation, not claimed as actual traffic signal schedules.
-   const state={x,z,dx,dz,axis,width:w,phase:'green',bulbs:[]};signals.push(state);
+   const state={x,z,dx,dz,axis,width:w,phase:'green',bulbs:[]};
    for(const side of [-1,1]){
-    let px=x+nx*side*(w/2+1.15),pz=z+nz*side*(w/2+1.15);if(!clearAt([px,pz]))continue;
+    const pos=roadside(q,side,.6,"светофор");if(!pos)continue;const [px,pz]=pos;
     poleAt(px,pz,3.85);const y=H(px,pz)+3.25,angle=ry+(side>0?Math.PI:0);
     housings.push([px,y,pz,.34,.92,.30,angle]);let frontX=Math.sin(angle)*.168,frontZ=Math.cos(angle)*.168;
     for(let i=0;i<3;i++){
@@ -38,13 +40,13 @@ function city(scene,data,segs,H,clearAt,farFromRoad){
       mesh0.position.set(px+frontX,y+.27-i*.27,pz+frontZ);scene.add(mesh0);state.bulbs.push({i,mat});
     }
    }
+   if(state.bulbs.length)signals.push(state);
   }
   if(o.kind==='bus_stop'&&q.d<20){
    if(q.d<1.5&&stops.some(st=>st.name===o.name&&Math.hypot(st.roadX-x,st.roadZ-z)<14))continue;
    let side=Math.sign((p[0]-x)*nx+(p[1]-z)*nz)||1,off=Math.max(w/2+2.3,Math.min(15,q.d));
-   let px=x+nx*side*off,pz=z+nz*side*off;
-   if(!clearAt([px,pz])||!farFromRoad([px,pz],.7))continue;
-   const y=H(px,pz),angle=Math.atan2(-dz,dx),along=(u,v)=>[px+dx*u+nx*v,pz+dz*u+nz*v],actualShelter=o.shelter;
+   const actualShelter=!!o.shelter,pos=roadside(q,side,actualShelter?3.4:2.95,'остановка',Math.max(2.3,off-w/2));if(!pos)continue;const [px,pz]=pos;
+   const y=H(px,pz),angle=Math.atan2(-dz,dx),along=(u,v)=>[px+dx*u+nx*v,pz+dz*u+nz*v];
    stops.push({x:px,z:pz,roadX:x,roadZ:z,dx,dz,width:w,name:o.name||'Автобусная остановка'});
    const [sx,sz]=along(2.6,0);poleAt(sx,sz,2.85);sign(sx,sz,2.65,'BUS',ry,.61,.42);
    if(actualShelter){
@@ -62,7 +64,7 @@ function city(scene,data,segs,H,clearAt,farFromRoad){
  for(let i=0;i<propCandidates.length;i+=8){
   const s=propCandidates[i],dx=s.b[0]-s.a[0],dz=s.b[1]-s.a[1],l=Math.hypot(dx,dz);
   if(l<10)continue;for(const side of [-1,1]){const x=(s.a[0]+s.b[0])/2-dz/l*side*(s.r.width/2+3),z=(s.a[1]+s.b[1])/2+dx/l*side*(s.r.width/2+3);
-   if(!clearAt([x,z])||!farFromRoad([x,z],.8))continue;bins.push([x,H(x,z)+.47,z,.40,.94,.40,Math.atan2(-dz,dx)]);}
+   if(!register(x,z,.35,"урна"))continue;bins.push([x,H(x,z)+.47,z,.40,.94,.40,Math.atan2(-dz,dx)]);}
  }
  const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(stripePts,3));geom.setIndex(stripeIdx);geom.computeVertexNormals();const stripe=new T.Mesh(geom,white);stripe.receiveShadow=true;scene.add(stripe);
  D.inst(scene,new T.CylinderGeometry(1,1,1,8),metal,poles,true);
@@ -82,7 +84,7 @@ function city(scene,data,segs,H,clearAt,farFromRoad){
    const vx=s.x-x,vz=s.z-z,along=vx*dx+vz*dz,lateral=Math.abs(-vx*dz+vz*dx);if(along>1&&along<Math.max(13,speed*1.7)&&lateral<s.width/2+1.5)d=Math.min(d,along);
   }return d;
  }
- update(0);return {signals,crossings,stops,update,stopAhead,signs};
+ update(0);return {signals,crossings,stops,update,stopAhead,signs,propFootprints};
 }
 // Independent bone mapping for provided skinned GLB characters.
 function cloneSkin(source){

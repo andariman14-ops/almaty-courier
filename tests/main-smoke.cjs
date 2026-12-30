@@ -24,17 +24,26 @@ for(const f of ['geo/terrain-data.js','geo-terrain.js','landmarks.js','vehicles.
  if(s.visualQA.world.data.buildings.length<500)throw Error('missing real city');
  const q=s.visualQA;
  const assert=(x,m)=>{if(!x)throw Error(m)};
- assert(q.aiCars.length>5&&q.peds.length>5,'real-map traffic/peds');
+ assert(q.aiCars.length>5&&q.peds.length>=52,'real-map traffic/peds');
+ const props=[...q.world.fixedProps,...q.world.streets.propFootprints];
+ for(const p of props)assert(q.world.safeFootprint([p.x,p.z],p.radius),'road obstruction: '+JSON.stringify(p));
+ for(const p of [...q.ATMS,...q.STO_SPOTS,...q.SERGEK_CAMS])assert(p.propScale>0&&q.world.safeFootprint([p.x,p.z],p.propRadius),'missing or obstructing fixture: '+p.name);
+ for(const p of q.barriers)assert(q.world.farFromRoad([p.x,p.z],p.radius),'barrier obstructs road');
+ const near=q.peds.filter(p=>Math.hypot(p.x-q.player.x,p.z-q.player.z)<125).length;
+ assert(near>=18,'too few pedestrians near spawn: '+near);
+ function auditWalkers(){for(const p of q.peds){assert(q.world.walkable([p.x,p.z]),'pedestrian in road or building');const w=p.walk;for(let i=0;i<=Math.ceil(w.l/.5);i++){const t=i/Math.ceil(w.l/.5);assert(q.world.walkable([w.a[0]+(w.b[0]-w.a[0])*t,w.a[1]+(w.b[1]-w.a[1])*t]),'walking path crosses road/building');}}}
+ auditWalkers();
+
  for(const p of [...q.PICKUPS,...q.DROPOFFS,...q.ATMS,...q.STO_SPOTS])assert(q.world.clearAt([p.x,p.z]),'blocked gameplay target: '+p.name);
  let t=400;const run=(n)=>{for(let i=0;i<n;i++){t+=16;frames.shift()(t);}};
  const init={...q.player};
  q.keys.gas=true;run(45);q.keys.gas=false;assert(Math.hypot(q.player.x-init.x,q.player.z-init.z)>.2,'gas movement');
- q.keys.brake=true;run(35);q.keys.brake=false;assert(Math.abs(q.player.speed)<5,'brake');
+ q.keys.brake=true;run(35);q.keys.brake=false;assert(Math.abs(q.player.speed)<5,'brake');auditWalkers();
  q.toggleMount();assert(!q.onBike,'dismount');q.toggleMount();assert(q.onBike,'mount');
  const ord=q.availableOrders().find(o=>!o.d.barrier&&!o.d.indoor);
  if(ord){const before=q.state.deliveries;q.acceptOrder(ord);q.player.x=ord.p.x;q.player.z=ord.p.z;q.handleAction();assert(q.activeOrder.stage==='deliver','pickup');q.player.x=ord.d.x;q.player.z=ord.d.z;q.handleAction();assert(q.state.deliveries===before+1,'delivery payout');}
  else throw Error('no street order');
  for(const tab of ['orders','garage','business','story','quests','bank','atms','chat','top','life','profile'])q.openPhone(tab);
  assert(!errors.length,'browser JS errors');
- console.log(JSON.stringify({buildings:q.world.data.buildings.length,roads:q.world.segs.length,traffic:q.aiCars.length,pedestrians:q.peds.length,verified:['gas','brake','mount','dismount','order pickup','delivery payout','11 phone tabs','reachable targets'],mainSceneChildren:q.scene.children.length,errors}));
+ console.log(JSON.stringify({buildings:q.world.data.buildings.length,roads:q.world.segs.length,traffic:q.aiCars.length,pedestrians:q.peds.length,nearSpawn:near,roadsideFixtures:props.length,trafficSignals:q.world.streets.signals.length,verified:['gas','brake','mount','dismount','order pickup','delivery payout','11 phone tabs','reachable targets','roadside fixtures','pedestrian paths'],mainSceneChildren:q.scene.children.length,errors}));
 })().catch(e=>{console.error(e);process.exitCode=1});
