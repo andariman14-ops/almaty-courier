@@ -1,0 +1,40 @@
+const fs=require('fs'),vm=require('vm'),path=require('path');
+const dir=path.resolve(__dirname,'..');
+const THREE=require(dir+'/vendor/three.min.js');
+class StubRenderer{constructor(){this.shadowMap={};this.info={render:{}}} setPixelRatio(){}setSize(){}render(){}}
+class StubPMREM{fromEquirectangular(){return {texture:new THREE.Texture(),dispose(){}}}}
+class StubLoader{load(url,on,progress,err){if(err)err(new Error('no GPU test asset'))}parse(data,path,on,err){if(err)err(new Error('mock GLB'))}}
+THREE.WebGLRenderer=StubRenderer;THREE.PMREMGenerator=StubPMREM;THREE.GLTFLoader=StubLoader;
+const context2d = new Proxy({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),measureText:()=>({width:40})},{get:(o,k)=>k in o?o[k]:(()=>{})});
+const listeners={},els={},frames=[],errors=[];
+const makeEl=(id)=>({id,querySelector(){return makeEl('child')},querySelectorAll(){return []},focus(){},style:{},dataset:{},children:[],classList:{add(){},remove(){},toggle(){},contains(){return false}},getContext:()=>context2d,appendChild(el){this.children.push(el)},addEventListener(e,f){this['on'+e]=f},setPointerCapture(){},value:'',textContent:'',innerHTML:'',width:180,height:180});
+const s={THREE,document:{body:makeEl('body'),getElementById(id){return els[id]??=makeEl(id)},querySelectorAll(){return []},createElement:makeEl},innerWidth:1000,innerHeight:700,devicePixelRatio:1,performance:{now:()=>0},requestAnimationFrame:f=>frames.push(f),addEventListener:(e,f)=>listeners[e]=f,fetch:async url=>({ok:true,json:async()=>JSON.parse(fs.readFileSync(dir+'/geo/abay-dostyk.json','utf8'))}),console:{...console,error:e=>errors.push(String(e))},setTimeout:()=>0,clearTimeout,Math,URLSearchParams,location:{search:'?preview=1',href:'http://local.test/?preview=1'},localStorage:{getItem(){return null},setItem(){}},navigator:{},setInterval:()=>1,clearInterval:()=>{},atob,ArrayBuffer,Uint8Array};
+s.window=s;vm.createContext(s);
+vm.runInContext(fs.readFileSync(dir+'/urban-visuals.js','utf8'),s);
+vm.runInContext(fs.readFileSync(dir+'/city-detail.js','utf8'),s);
+for(const f of ['geo/terrain-data.js','geo-terrain.js','landmarks.js','vehicles.js','street-life.js','geo/expanded-data.js','classic-world.js','geo-online-config.js','geo-online.js'])vm.runInContext(fs.readFileSync(dir+'/'+f,'utf8'),s);
+(async()=>{
+ const html=fs.readFileSync(dir+'/index.html','utf8');const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m=>m[1]).sort((a,b)=>b.length-a.length);
+ vm.runInContext(scripts[0],s);
+ s.onload();
+ if(!s.visualQA)throw Error('main init failed '+errors);
+ await els.playStartBtn.onclick();
+ for(let t=16;t<400;t+=16)frames.shift()(t);
+ if(!s.visualQA.state.loggedIn)throw Error('offline preview login');
+ if(s.visualQA.world.data.buildings.length<500)throw Error('missing real city');
+ const q=s.visualQA;
+ const assert=(x,m)=>{if(!x)throw Error(m)};
+ assert(q.aiCars.length>5&&q.peds.length>5,'real-map traffic/peds');
+ for(const p of [...q.PICKUPS,...q.DROPOFFS,...q.ATMS,...q.STO_SPOTS])assert(q.world.clearAt([p.x,p.z]),'blocked gameplay target: '+p.name);
+ let t=400;const run=(n)=>{for(let i=0;i<n;i++){t+=16;frames.shift()(t);}};
+ const init={...q.player};
+ q.keys.gas=true;run(45);q.keys.gas=false;assert(Math.hypot(q.player.x-init.x,q.player.z-init.z)>.2,'gas movement');
+ q.keys.brake=true;run(35);q.keys.brake=false;assert(Math.abs(q.player.speed)<5,'brake');
+ q.toggleMount();assert(!q.onBike,'dismount');q.toggleMount();assert(q.onBike,'mount');
+ const ord=q.availableOrders().find(o=>!o.d.barrier&&!o.d.indoor);
+ if(ord){const before=q.state.deliveries;q.acceptOrder(ord);q.player.x=ord.p.x;q.player.z=ord.p.z;q.handleAction();assert(q.activeOrder.stage==='deliver','pickup');q.player.x=ord.d.x;q.player.z=ord.d.z;q.handleAction();assert(q.state.deliveries===before+1,'delivery payout');}
+ else throw Error('no street order');
+ for(const tab of ['orders','garage','business','story','quests','bank','atms','chat','top','life','profile'])q.openPhone(tab);
+ assert(!errors.length,'browser JS errors');
+ console.log(JSON.stringify({buildings:q.world.data.buildings.length,roads:q.world.segs.length,traffic:q.aiCars.length,pedestrians:q.peds.length,verified:['gas','brake','mount','dismount','order pickup','delivery payout','11 phone tabs','reachable targets'],mainSceneChildren:q.scene.children.length,errors}));
+})().catch(e=>{console.error(e);process.exitCode=1});
