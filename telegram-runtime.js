@@ -1,7 +1,7 @@
 /* Telegram Mini App client integration; this is a launch/viewport adapter, NOT authentication. */
 (function(root){
 'use strict';
-function create({host=root, botUsername=''}={}){
+function create({host=root, botUsername='almaty_courier_3d_bot', appName='Play'}={}){
   const tg=host.Telegram?.WebApp;
   const launchFields=new URLSearchParams(typeof tg?.initData==='string'?tg.initData:'');
   // Nonempty Telegram launch fields distinguish ordinary browsers for UX only.
@@ -47,7 +47,9 @@ function create({host=root, botUsername=''}={}){
     if(!container)return;
     const username=String(botUsername).trim().replace(/^@/,'');
     const valid=/^[A-Za-z0-9_]{5,32}$/.test(username)&&/bot$/i.test(username);
-    container.innerHTML='<section class="telegram-required"><div><h1>ALMATY COURIER</h1><p>Игра запускается в Telegram Mini App.</p>'+(valid?'<a class="primary-btn tg-open" href="https://t.me/'+username+'?startapp">Открыть в Telegram</a>':'<p>Бот пока подключается. Запуск будет доступен из его профиля.</p>')+'</div></section>';
+    const shortName=String(appName).trim();
+    const launchPath=/^[A-Za-z0-9_]{3,30}$/.test(shortName)?'/'+shortName:'?startapp';
+    container.innerHTML='<section class="telegram-required"><div><h1>ALMATY COURIER</h1><p>Игра запускается в Telegram Mini App.</p>'+(valid?'<a class="primary-btn tg-open" href="https://t.me/'+username+launchPath+'">Открыть в Telegram</a>':'<p>Бот пока подключается. Запуск будет доступен из его профиля.</p>')+'</div></section>';
   }
   return {tg:isTelegram?tg:null,isTelegram,user,init,sync,enter,ready,showRequired,get active(){return active;}};
 }

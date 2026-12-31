@@ -7,7 +7,7 @@
 <script src="vendor/three.min.js"></script>
 <script src="vendor/GLTFLoader.js"></script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script src="telegram-runtime.js?v=9.20"></script>
+<script src="telegram-runtime.js?v=9.21"></script>
 <script src="urban-visuals.js"></script>
 <script src="city-detail.js"></script>
 <script src="geo/terrain-data.js"></script>
@@ -553,7 +553,7 @@
   <!-- MAIN SCREEN OVERLAY -->
   <div class="overlay" id="mainMenuOverlay">
     <div class="card">
-      <div class="brand-tag">ALMATY COURIER • REALISM 3D • v9.20 • TELEGRAM</div>
+      <div class="brand-tag">ALMATY COURIER • REALISM 3D • v9.21 • TELEGRAM</div>
       <h1>ALMATY COURIER</h1>
       <p class="sub">Игровая модель Алматы: 14 видов транспорта от велосипеда до авто, тюнинг, 30 уровней, сюжет, жильё, 4 сезона, достижения и собственная логистическая компания!</p>
 
@@ -735,10 +735,10 @@
 <script>
 (() => {
   'use strict';
-  const previewMode = new URLSearchParams(location.search).get('preview') === '1';
-  // Private QA remains available via ?preview=1; remove this bypass before a public release.
+  // Public release: no URL parameter can enable the private QA mode.
+  const previewMode = false;
   const telegram=CourierTelegram.create();
-  if(!previewMode&&!telegram.isTelegram){telegram.showRequired(document.getElementById('app'));return;}
+  if(!telegram.isTelegram){telegram.showRequired(document.getElementById('app'));return;}
 
   const online=AlmatyOnline.create(ALMT_ONLINE_CONFIG);
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

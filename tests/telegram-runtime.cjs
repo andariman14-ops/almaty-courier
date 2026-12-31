@@ -11,10 +11,10 @@ function setup(tg){
   return {factory:screen.CourierTelegram,css,events,calls,classes};
 }
 const plain=setup({initData:'',initDataUnsafe:{user:{id:123}}});
-const p=plain.factory.create();
+const p=plain.factory.create({botUsername:''});
 assert.equal(p.isTelegram,false);
 const gate={innerHTML:''};p.showRequired(gate);assert.match(gate.innerHTML,/Telegram Mini App/);assert.doesNotMatch(gate.innerHTML,/href=/);
-const b=plain.factory.create({botUsername:'test_courier_bot'});b.showRequired(gate);assert.match(gate.innerHTML,/https:\/\/t.me\/test_courier_bot\?startapp/);
+const b=plain.factory.create();b.showRequired(gate);assert.match(gate.innerHTML,/https:\/\/t.me\/almaty_courier_3d_bot\/Play/);
 const tg={initData:'auth_date=123&hash=unverified_test_only',initDataUnsafe:{user:{id:123,username:'test'}},viewportStableHeight:690,safeAreaInset:{top:24,bottom:15},contentSafeAreaInset:{top:48,bottom:4}};
 const env=setup(tg),a=env.factory.create();
 assert.equal(a.isTelegram,true);

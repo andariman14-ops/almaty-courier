@@ -15,12 +15,18 @@ vm.runInContext(fs.readFileSync(dir+'/city-detail.js','utf8'),s);
 for(const f of ['geo/terrain-data.js','geo-terrain.js','landmarks.js','vehicles.js','street-life.js','geo/expanded-data.js','classic-world.js','geo-online-config.js','geo-online.js','telegram-runtime.js'])vm.runInContext(fs.readFileSync(dir+'/'+f,'utf8'),s);
 (async()=>{
  const html=fs.readFileSync(dir+'/index.html','utf8');const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m=>m[1]).sort((a,b)=>b.length-a.length);
+ // Verify the actual production URL refuses ordinary browser play, even with ?preview=1.
  vm.runInContext(scripts[0],s);
+ if(!els.app?.innerHTML.includes('https://t.me/almaty_courier_3d_bot/Play')||s.onload)throw Error('public launch guard or Play link failed');
+ // Use a mock Telegram client; only enable QA inspection in the VM, never in shipped source.
+ const tgEvents={};
+ s.Telegram={WebApp:{initData:'auth_date=123&hash=mock_test_only',initDataUnsafe:{user:{id:123,username:'VisualTest'}},viewportStableHeight:700,onEvent:(e,callback)=>tgEvents[e]=callback,ready(){},expand(){},disableVerticalSwipes(){},requestFullscreen(){}}};
+ vm.runInContext(scripts[0].replace('if(previewMode) window.visualQA=','window.visualQA='),s);
  s.onload();
  if(!s.visualQA)throw Error('main init failed '+errors);
  await els.playStartBtn.onclick();
  for(let t=16;t<400;t+=16)frames.shift()(t);
- if(!s.visualQA.state.loggedIn)throw Error('offline preview login');
+ if(!s.visualQA.state.loggedIn)throw Error('Telegram local profile login');
  if(s.visualQA.world.data.buildings.length<500)throw Error('missing real city');
  const q=s.visualQA;
  const assert=(x,m)=>{if(!x)throw Error(m)};
@@ -37,6 +43,7 @@ for(const f of ['geo/terrain-data.js','geo-terrain.js','landmarks.js','vehicles.
  for(const p of [...q.PICKUPS,...q.DROPOFFS,...q.ATMS,...q.STO_SPOTS])assert(q.world.clearAt([p.x,p.z]),'blocked gameplay target: '+p.name);
  let t=400;const run=(n)=>{for(let i=0;i<n;i++){t+=16;frames.shift()(t);}};
  const init={...q.player};
+ q.keys.gas=true;tgEvents.deactivated();assert(!q.keys.gas,'background release');const paused={...q.player};run(8);assert(q.player.x===paused.x&&q.player.z===paused.z,'background simulation must pause');tgEvents.activated();
  q.keys.gas=true;run(45);q.keys.gas=false;assert(Math.hypot(q.player.x-init.x,q.player.z-init.z)>.2,'gas movement');
  q.keys.brake=true;run(35);q.keys.brake=false;assert(Math.abs(q.player.speed)<5,'brake');auditWalkers();
  q.toggleMount();assert(!q.onBike,'dismount');q.toggleMount();assert(q.onBike,'mount');
@@ -45,5 +52,5 @@ for(const f of ['geo/terrain-data.js','geo-terrain.js','landmarks.js','vehicles.
  else throw Error('no street order');
  for(const tab of ['orders','garage','business','story','quests','bank','atms','chat','top','life','profile'])q.openPhone(tab);
  assert(!errors.length,'browser JS errors');
- console.log(JSON.stringify({buildings:q.world.data.buildings.length,roads:q.world.segs.length,traffic:q.aiCars.length,pedestrians:q.peds.length,nearSpawn:near,roadsideFixtures:props.length,trafficSignals:q.world.streets.signals.length,verified:['gas','brake','mount','dismount','order pickup','delivery payout','11 phone tabs','reachable targets','roadside fixtures','pedestrian paths'],mainSceneChildren:q.scene.children.length,errors}));
+ console.log(JSON.stringify({buildings:q.world.data.buildings.length,roads:q.world.segs.length,traffic:q.aiCars.length,pedestrians:q.peds.length,nearSpawn:near,roadsideFixtures:props.length,trafficSignals:q.world.streets.signals.length,verified:['Telegram Play link','public launch guard','Telegram profile','background suspension','gas','brake','mount','dismount','order pickup','delivery payout','11 phone tabs','reachable targets','roadside fixtures','pedestrian paths'],mainSceneChildren:q.scene.children.length,errors}));
 })().catch(e=>{console.error(e);process.exitCode=1});
