@@ -12,7 +12,7 @@ const s={THREE,document:{body:makeEl('body'),getElementById(id){return els[id]??
 s.window=s;vm.createContext(s);
 vm.runInContext(fs.readFileSync(dir+'/urban-visuals.js','utf8'),s);
 vm.runInContext(fs.readFileSync(dir+'/city-detail.js','utf8'),s);
-for(const f of ['geo/terrain-data.js','geo-terrain.js','landmarks.js','vehicles.js','street-life.js','geo/expanded-data.js','classic-world.js','geo-online-config.js','geo-online.js'])vm.runInContext(fs.readFileSync(dir+'/'+f,'utf8'),s);
+for(const f of ['geo/terrain-data.js','geo-terrain.js','landmarks.js','vehicles.js','street-life.js','geo/expanded-data.js','classic-world.js','geo-online-config.js','geo-online.js','telegram-runtime.js'])vm.runInContext(fs.readFileSync(dir+'/'+f,'utf8'),s);
 (async()=>{
  const html=fs.readFileSync(dir+'/index.html','utf8');const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m=>m[1]).sort((a,b)=>b.length-a.length);
  vm.runInContext(scripts[0],s);

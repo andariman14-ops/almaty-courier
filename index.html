@@ -7,6 +7,7 @@
 <script src="vendor/three.min.js"></script>
 <script src="vendor/GLTFLoader.js"></script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="telegram-runtime.js?v=9.20"></script>
 <script src="urban-visuals.js"></script>
 <script src="city-detail.js"></script>
 <script src="geo/terrain-data.js"></script>
@@ -447,6 +448,31 @@
       bottom: max(164px, calc(env(safe-area-inset-bottom) + 158px)) !important;
       right: 14px !important; width: 62px !important; height: 62px !important;
     }
+
+  /* Telegram screen: keep the entire existing HUD and game inside the visible safe region. */
+  html.courier-telegram, .courier-telegram body { overscroll-behavior: none; }
+  html.courier-telegram body {
+    height: var(--courier-height, 100dvh);
+    padding: max(env(safe-area-inset-top), var(--courier-inset-top, 0px))
+             max(env(safe-area-inset-right), var(--courier-inset-right, 0px))
+             max(env(safe-area-inset-bottom), var(--courier-inset-bottom, 0px))
+             max(env(safe-area-inset-left), var(--courier-inset-left, 0px));
+  }
+  .courier-telegram #app { width:100%;height:100%; }
+  .courier-telegram .card { max-height:100%;overscroll-behavior:contain; }
+  .courier-telegram #fullMapModal {
+    top:max(env(safe-area-inset-top), var(--courier-inset-top,0px));
+    right:max(env(safe-area-inset-right), var(--courier-inset-right,0px));
+    bottom:max(env(safe-area-inset-bottom), var(--courier-inset-bottom,0px));
+    left:max(env(safe-area-inset-left), var(--courier-inset-left,0px));
+    overflow-y:auto;
+  }
+  .courier-telegram #fullMapCanvas { max-height:52dvh;object-fit:contain; }
+  .telegram-required { height:100%;display:grid;place-items:center;padding:24px;text-align:center;background:#0c1017; }
+  .telegram-required h1 { color:#a3e635;font-size:clamp(22px,6vw,36px); }
+  .telegram-required p { color:#cbd5e1;line-height:1.6;margin:12px 0;font-size:16px; }
+  .tg-open { display:block;text-decoration:none;padding:14px; }
+
 </style>
 </head>
 <body>
@@ -527,7 +553,7 @@
   <!-- MAIN SCREEN OVERLAY -->
   <div class="overlay" id="mainMenuOverlay">
     <div class="card">
-      <div class="brand-tag">ALMATY COURIER • REALISM 3D • v9.19 • CLASSIC</div>
+      <div class="brand-tag">ALMATY COURIER • REALISM 3D • v9.20 • TELEGRAM</div>
       <h1>ALMATY COURIER</h1>
       <p class="sub">Игровая модель Алматы: 14 видов транспорта от велосипеда до авто, тюнинг, 30 уровней, сюжет, жильё, 4 сезона, достижения и собственная логистическая компания!</p>
 
@@ -710,6 +736,10 @@
 (() => {
   'use strict';
   const previewMode = new URLSearchParams(location.search).get('preview') === '1';
+  // Private QA remains available via ?preview=1; remove this bypass before a public release.
+  const telegram=CourierTelegram.create();
+  if(!previewMode&&!telegram.isTelegram){telegram.showRequired(document.getElementById('app'));return;}
+
   const online=AlmatyOnline.create(ALMT_ONLINE_CONFIG);
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const response=(rows,ok=true)=>({ok,json:async()=>rows});
@@ -732,8 +762,7 @@
   const V = window.AlmatyVisuals, D=window.AlmatyDetail;
 
   // ==================== TELEGRAM MINI APP BRIDGE ====================
-  const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
-  if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
+  const tg = telegram.tg;
   function haptic(kind) {
     try {
       if (tg && tg.HapticFeedback) { tg.HapticFeedback.impactOccurred(kind || 'light'); return; }
@@ -3912,6 +3941,16 @@
     joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
   }
   let joyPointerId = null;
+  function releaseInputs(){
+    for(const k of Object.keys(keys))keys[k]=false;
+    joy.active=false;joyPointerId=null;joy.x=joy.y=0;
+    joyKnob.style.transform='translate(0,0)';
+    for(const id of ['steerLeftBtn','steerRightBtn','gasBtn','brakeBtn','revBtn','runBtn'])document.getElementById(id)?.classList.remove('active');
+  }
+  window.addEventListener('blur',releaseInputs);
+  window.addEventListener('pagehide',()=>{releaseInputs();persist();});
+  document.addEventListener?.('visibilitychange',()=>{if(document.hidden){releaseInputs();persist();try{audioCtx?.suspend();}catch(_){}}});
+  window.addEventListener('pointercancel',e=>{if(e.pointerId===joyPointerId)releaseInputs();});
   joyWrap.addEventListener('pointerdown', (e) => { e.preventDefault(); ensureAudio(); joy.active = true; joyPointerId = e.pointerId; setJoy(e.clientX, e.clientY); });
   window.addEventListener('pointermove', (e) => { if (joy.active && e.pointerId === joyPointerId) setJoy(e.clientX, e.clientY); });
   window.addEventListener('pointerup', (e) => { if (e.pointerId === joyPointerId) { joy.active = false; joyPointerId = null; joy.x = 0; joy.y = 0; joyKnob.style.transform = 'translate(0,0)'; } });
@@ -4050,6 +4089,7 @@
 
   document.getElementById('playStartBtn').addEventListener('click', async () => {
     ensureAudio();
+    telegram.enter();
     if(previewMode){state.nick='VisualTest';state.loggedIn=true;document.getElementById('mainMenuOverlay').classList.add('hidden');mode='play';updateHudStats();return;}
     if(!state.loggedIn){
       const nick=(document.getElementById('regNick').value||'').trim().replace(/^@+/,'').replace(/[<>&"']/g,'').slice(0,18);
@@ -4090,14 +4130,21 @@
   document.getElementById('rainToggleBtn').addEventListener('click', () => { state.rain = !state.rain; persist(); applyGraphicsAndAtmosphere(); });
   document.getElementById('soundToggleBtn').addEventListener('click', () => { soundOn = !soundOn; applyGraphicsAndAtmosphere(); });
 
-  function resize() { renderer.setSize(window.innerWidth, window.innerHeight, false); camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); }
-  window.addEventListener('resize', resize);
+  function resize() {
+    const app=document.getElementById('app');
+    const w=Math.max(1,app.clientWidth||window.innerWidth),h=Math.max(1,app.clientHeight||window.innerHeight);
+    renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize',()=>{telegram.sync();resize();});
+  telegram.init({onResize:resize,onInactive:()=>{releaseInputs();persist();try{audioCtx?.suspend();}catch(_){}},onActive:()=>{releaseInputs();lastT=performance.now();}});
 
   function loop(now) {
     const dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
-    update(dt);
-    followVisuals(); renderer.render(scene, camera);
+    if(!document.hidden&&telegram.active){
+      update(dt);
+      followVisuals(); renderer.render(scene, camera);
+    }
     requestAnimationFrame(loop);
   }
 
@@ -4117,6 +4164,7 @@
     refreshAuthUI();
     updateHudStats();
     resize();
+    telegram.ready();
     lastT = performance.now();
     requestAnimationFrame(loop);
     if(previewMode) window.visualQA={renderer,scene,camera,player,state,cityFill,world,aiCars,peds,keys,availableOrders:()=>availableOrders,acceptOrder,handleAction,toggleMount,openPhone,renderPhoneBody,get activeOrder(){return activeOrder},get onBike(){return onBike},get mode(){return mode},PICKUPS,DROPOFFS, ATMS,STO_SPOTS,SERGEK_CAMS,barriers};
