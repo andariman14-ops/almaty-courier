@@ -20,6 +20,7 @@
 <script src="geo-online-config.js"></script>
 <script src="geo-online.js"></script>
 <script src="mvp-analytics.js?v=9.22"></script>
+<script src="local-profiles.js?v=9.23"></script>
 <style>
   :root {
     --bg: #0c1017;
@@ -554,7 +555,7 @@
   <!-- MAIN SCREEN OVERLAY -->
   <div class="overlay" id="mainMenuOverlay">
     <div class="card">
-      <div class="brand-tag">ALMATY COURIER • REALISM 3D • v9.22 • TELEGRAM</div>
+      <div class="brand-tag">ALMATY COURIER • REALISM 3D • v9.23 • TELEGRAM</div>
       <h1>ALMATY COURIER</h1>
       <p class="sub">Игровая модель Алматы: 14 видов транспорта от велосипеда до авто, тюнинг, 30 уровней, сюжет, жильё, 4 сезона, достижения и собственная логистическая компания!</p>
 
@@ -570,6 +571,7 @@
           <button class="sec-btn" id="tabLoginCourier">Мой локальный профиль</button>
         </div>
         <input id="regNick" class="reg-inp" maxlength="18" placeholder="Твой ник (например: Arman_02)">
+        <select id="localProfileSelect" class="reg-inp" style="display:none" aria-label="Выбрать сохранённый профиль"></select>
         <select id="regDistrict" class="reg-inp">
           <option value="Медеуский">Медеуский район</option>
           <option value="Бостандыкский">Бостандыкский район</option>
@@ -578,7 +580,7 @@
           <option value="Жетысуский">Жетысуский район</option>
           <option value="Турксибский">Турксибский район</option>
         </select>
-        <div class="sub">Локальная игра. Для чата и рейтинга войди в онлайн-профиль в смартфоне.</div>
+        <div class="sub">Каждый ник хранит отдельный прогресс на этом устройстве. Почта нужна только для чата и рейтинга.</div>
       </div>
       <div id="loggedInBar" style="display:none;margin-bottom:10px;padding:10px 12px;border-radius:14px;background:rgba(163,230,53,0.12);border:1px solid rgba(163,230,53,0.4);justify-content:space-between;align-items:center">
         <div><strong id="loggedNick" style="color:#a3e635">@Курьер</strong><div id="loggedDist" style="font-size:11px;color:#94a3b8">Медеуский</div></div>
@@ -742,11 +744,16 @@
   const telegram=CourierTelegram.create();
   if(!telegram.isTelegram){telegram.showRequired(document.getElementById('app'));return;}
 
-  const analytics=CourierMVP.create({config:ALMT_ONLINE_CONFIG,tg:telegram.tg});
+  const analytics=CourierMVP.create({config:ALMT_ONLINE_CONFIG,tg:telegram.tg,version:'9.23'});
   analytics.track('open');
   window.addEventListener('error',()=>analytics.track('runtime_error'));
   window.addEventListener('unhandledrejection',()=>analytics.track('runtime_error'));
-  const online=AlmatyOnline.create(ALMT_ONLINE_CONFIG);
+  let localProfileStorage,onlineSessionStorage;try{localProfileStorage=window.localStorage;}catch(_){}try{onlineSessionStorage=window.sessionStorage;}catch(_){}
+  const profiles=CourierProfiles.create({storage:localProfileStorage,accountId:telegram.user?.id});
+  let sessionProfile=profiles.active;
+  const resumeProfile=profiles.popResume();
+  const makeOnline=()=>AlmatyOnline.create(ALMT_ONLINE_CONFIG,{storage:profiles.sessionStorageFor(onlineSessionStorage,sessionProfile)});
+  let online=makeOnline();
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const response=(rows,ok=true)=>({ok,json:async()=>rows});
   const fetch=async(resource,init={})=>{
@@ -1000,8 +1007,7 @@
   ];
 
   // ==================== PLAYER SAVE STATE ====================
-  const SAVE_KEY = previewMode ? 'almaty_courier_visual_preview_v1' : 'almaty_courier_ow_v1';
-  let state = {
+  const freshState = () => ({
     nick: '', pin: '', district: 'Медеуский', loggedIn: false, wallet: 5000, bank: 0, deposit: 0, xp: 0, ratingSum: 5.0, ratingCount: 1, deliveries: 0,
     vehicleId: 'city_bike', ownedVehicles: ['city_bike', 'almaty_taxi'], vehicleDurability: 100,
     propertyId: 'hostel', ownedProperties: ['hostel'],
@@ -1012,11 +1018,12 @@
     claimedStory: [], claimedAch: [], dailyCount: 0, dailyClaimed: false,
     nightDone: false, rainDone: false, medeuDone: false,
     company: { active: false, name: 'ALMATY EXPRESS 02', officeLvl: 0, couriers: 0, vans: 0, vault: 0 }
-  };
-  try { const raw = localStorage.getItem(SAVE_KEY); if (raw) Object.assign(state, JSON.parse(raw)); } catch (e) {}
+  });
+  let state = Object.assign(freshState(), profiles.load(sessionProfile)||{});
+  state.loggedIn=!!sessionProfile;
   state.pin='';
   if (Array.isArray(state.ownedVehicles) && !state.ownedVehicles.includes('almaty_taxi')) state.ownedVehicles.push('almaty_taxi');
-  function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {} }
+  function persist() { return !!sessionProfile && profiles.save(sessionProfile,state); }
   function getVehicle() { return VEHICLES.find(v => v.id === state.vehicleId) || VEHICLES[0]; }
   function addTx(txt, amt) {
     state.history.unshift({ txt, amt });
@@ -2630,6 +2637,7 @@
   }
 
   function acceptOrder(ord) {
+    if(!sessionProfile){showToast('Нажми «Играть», чтобы создать или выбрать профиль');return;}
     ensureAudio();
     if (state.energy <= 5) {
       showToast('🍔 Нет сил! Сначала покушай в разделе 🏠 Жизнь!');
@@ -3049,6 +3057,7 @@
   }
 
   function openPhone(tab) {
+    if(!sessionProfile){showToast('Сначала создай или выбери профиль');return;}
     currentPhoneTab = tab || currentPhoneTab;
     mode = 'menu';
     document.getElementById('mainMenuOverlay').classList.add('hidden');
@@ -4006,7 +4015,7 @@
   });
 
   // Menus & Settings
-  let authTab = 'register';
+  let authTab = profiles.list().length && !sessionProfile ? 'login' : 'register';
   function refreshAuthUI() {
     const accBox = document.getElementById('accountBox');
     const logBar = document.getElementById('loggedInBar');
@@ -4025,6 +4034,12 @@
       accBox.style.display = 'block';
       logBar.style.display = 'none';
       document.getElementById('regDistrict').style.display = authTab === 'register' ? 'block' : 'none';
+      const select=document.getElementById('localProfileSelect');
+      select.style.display=authTab==='login'?'block':'none';
+      select.innerHTML='';
+      const empty=document.createElement('option');empty.value='';empty.textContent='Выбери сохранённый профиль';select.appendChild(empty);
+      for(const p of profiles.list()){const opt=document.createElement('option');opt.value=p.nick;opt.textContent=p.nick;select.appendChild(opt);}
+      select.value='';
       document.getElementById('tabNewCourier').style.borderColor = authTab === 'register' ? '#a3e635' : '';
       document.getElementById('tabNewCourier').style.color = authTab === 'register' ? '#a3e635' : '#f8fafc';
       document.getElementById('tabLoginCourier').style.borderColor = authTab === 'login' ? '#a3e635' : '';
@@ -4032,17 +4047,22 @@
       playBtn.textContent = authTab === 'register' ? '▶ Играть' : '▶ Войти в свой профиль';
     }
   }
-  document.getElementById('tabNewCourier').addEventListener('click', () => { authTab = 'register'; refreshAuthUI(); });
-  document.getElementById('tabLoginCourier').addEventListener('click', () => { authTab = 'login'; refreshAuthUI(); });
+  document.getElementById('localProfileSelect').addEventListener('change',()=>{document.getElementById('regNick').value=document.getElementById('localProfileSelect').value;});
+  document.getElementById('tabNewCourier').addEventListener('click', () => { authTab = 'register';document.getElementById('regNick').value='';refreshAuthUI(); });
+  document.getElementById('tabLoginCourier').addEventListener('click', () => { authTab = 'login';document.getElementById('regNick').value=profiles.last;refreshAuthUI(); });
   document.getElementById('logoutCourierBtn').addEventListener('click', () => {
-    online.logout().catch(()=>{});state.loggedIn=false;state.pin='';
-    persist(); buildVehicleAndCharacter(); updateHudStats(); refreshAuthUI();
-    showToast('Вышел из профиля. Локальный прогресс сохранён.');
+    if(!sessionProfile)return;
+    if(!persist()&&!profiles.sessionOnly){showToast('Не удалось сохранить профиль. Попробуй ещё раз.');return;}
+    // Save the old slot before switching; a new document clears all transient gameplay.
+    if(!profiles.signOut()&&!profiles.sessionOnly){showToast('Не удалось выйти из профиля.');return;}
+    online.logout().catch(()=>{});sessionProfile=null;
+    window.location.reload();
   });
   // Unread chat badge (red counter on HUD chat icon & Phone chat tab)
   let unreadChatCount = 0;
   let lastSeenChatTs = '';
-  try { lastSeenChatTs = localStorage.getItem('almaty_courier_chat_seen_ts') || ''; } catch (e) {}
+  const chatSeenKey=()=> 'almaty_courier_chat_seen_ts:'+String(telegram.user?.id||'local')+':'+encodeURIComponent(sessionProfile||'guest');
+  try { lastSeenChatTs = localStorage.getItem(chatSeenKey()) || ''; } catch (e) {}
   let chatBadgeInitDone = !!lastSeenChatTs;
 
   function updateChatBadges() {
@@ -4059,7 +4079,7 @@
     unreadChatCount = 0;
     if (latestTs && (!lastSeenChatTs || latestTs > lastSeenChatTs)) {
       lastSeenChatTs = latestTs;
-      try { localStorage.setItem('almaty_courier_chat_seen_ts', lastSeenChatTs); } catch (e) {}
+      try { localStorage.setItem(chatSeenKey(), lastSeenChatTs); } catch (e) {}
     }
     chatBadgeInitDone = true;
     updateChatBadges();
@@ -4098,19 +4118,29 @@
 
   document.getElementById('chatQuickBtn').addEventListener('click', () => openPhone('chat'));
 
-  document.getElementById('playStartBtn').addEventListener('click', async () => {
-    ensureAudio();
-    telegram.enter();
-    if(previewMode){state.nick='VisualTest';state.loggedIn=true;document.getElementById('mainMenuOverlay').classList.add('hidden');mode='play';updateHudStats();return;}
-    if(!state.loggedIn){
-      const nick=(document.getElementById('regNick').value||'Курьер').trim().replace(/^@+/,'').replace(/[<>&"']/g,'').slice(0,18);
-      state.nick=nick.length>=2?nick:'Курьер';state.pin='';state.district=document.getElementById('regDistrict').value||state.district;state.loggedIn=true;
-      persist();updateHudStats();refreshAuthUI();
-    }
+  function startPlaying(){
+    if(!sessionProfile)return;
     document.getElementById('mainMenuOverlay').classList.add('hidden');
-    mode = 'play';
-    analytics.track('play');
+    mode='play';analytics.track('play');
     if(state.deliveries===0)showToast('📱 Открой смартфон → Заказы. Выбери первую доставку!');
+  }
+  document.getElementById('playStartBtn').addEventListener('click', async () => {
+    ensureAudio();telegram.enter();
+    if(sessionProfile){startPlaying();return;}
+    const input=document.getElementById('regNick');
+    if(authTab==='login'){
+      const result=profiles.select(input.value);
+      if(!result.ok){showToast(result.reason==='storage'?'Не удалось открыть сохранение':'Такого профиля нет на этом устройстве. Создай нового курьера.');return;}
+      window.location.reload();return;
+    }
+    const result=profiles.register(input.value.trim()||'Курьер',document.getElementById('regDistrict').value,freshState());
+    if(!result.ok){
+      showToast(result.reason==='exists'?'Этот ник уже есть. Выбери «Мой локальный профиль».':result.reason==='storage'?'Не удалось создать сохранение. Освободи место в хранилище.':'Введи ник минимум из 2 символов.');return;
+    }
+    sessionProfile=result.id;state=Object.assign(freshState(),result.state);online=makeOnline();
+    // The previous slot has already been unloaded, so only fresh state is present.
+    buildVehicleAndCharacter();applyGraphicsAndAtmosphere();generateOrders();updateHudStats();refreshAuthUI();startPlaying();
+    if(!result.durable)showToast('⚠️ Хранилище недоступно. Прогресс этой сессии может не сохраниться.');
   });
   document.getElementById('menuOrdersBtn').addEventListener('click', () => openPhone('orders'));
   document.getElementById('menuGarageBtn').addEventListener('click', () => openPhone('garage'));
@@ -4120,7 +4150,7 @@
   document.getElementById('closePhoneBtn').addEventListener('click', () => { document.getElementById('phoneOverlay').classList.add('hidden'); mode = 'play'; });
   document.getElementById('homeBtn').addEventListener('click', () => { mode = 'menu'; updateHudStats(); document.getElementById('mainMenuOverlay').classList.remove('hidden'); });
   document.getElementById('settingsQuickBtn').addEventListener('click', () => { mode = 'menu'; document.getElementById('settingsOverlay').classList.remove('hidden'); });
-  document.getElementById('closeSettingsBtn').addEventListener('click', () => { document.getElementById('settingsOverlay').classList.add('hidden'); mode = 'play'; });
+  document.getElementById('closeSettingsBtn').addEventListener('click', () => { document.getElementById('settingsOverlay').classList.add('hidden'); if(sessionProfile)mode='play';else{mode='menu';document.getElementById('mainMenuOverlay').classList.remove('hidden');} });
   document.getElementById('camBtn').addEventListener('click', () => { camMode = (camMode + 1) % 3; showToast(['Камера: Из-за спины', 'Камера: Средняя', 'Камера: Сверху'][camMode]); });
 
   document.querySelectorAll('.ptab').forEach(btn => btn.addEventListener('click', () => {
@@ -4172,10 +4202,8 @@
   initAllGLBs();
     applyGraphicsAndAtmosphere();
     generateOrders();
-    if (!state.nick && tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
-      state.nick = (tg.initDataUnsafe.user.username || tg.initDataUnsafe.user.first_name || '').slice(0, 18);
-    }
-    if (state.nick) document.getElementById('regNick').value = state.nick;
+    const tgName=profiles.nameOf(tg?.initDataUnsafe?.user?.username||tg?.initDataUnsafe?.user?.first_name||'');
+    document.getElementById('regNick').value=state.nick||(authTab==='login'?profiles.last:tgName);
     if (state.district) document.getElementById('regDistrict').value = state.district;
     refreshAuthUI();
     const statsButton=document.getElementById('mvpAnalyticsBtn');
@@ -4184,6 +4212,7 @@
     updateHudStats();
     resize();
     telegram.ready();
+    if(resumeProfile&&sessionProfile)startPlaying();
     lastT = performance.now();
     requestAnimationFrame(loop);
     if(previewMode) window.visualQA={renderer,scene,camera,player,state,cityFill,world,aiCars,peds,keys,availableOrders:()=>availableOrders,acceptOrder,handleAction,toggleMount,openPhone,renderPhoneBody,get activeOrder(){return activeOrder},get onBike(){return onBike},get mode(){return mode},PICKUPS,DROPOFFS, ATMS,STO_SPOTS,SERGEK_CAMS,barriers};

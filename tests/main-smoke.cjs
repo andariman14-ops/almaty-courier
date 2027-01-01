@@ -6,13 +6,13 @@ class StubPMREM{fromEquirectangular(){return {texture:new THREE.Texture(),dispos
 class StubLoader{load(url,on,progress,err){if(err)err(new Error('no GPU test asset'))}parse(data,path,on,err){if(err)err(new Error('mock GLB'))}}
 THREE.WebGLRenderer=StubRenderer;THREE.PMREMGenerator=StubPMREM;THREE.GLTFLoader=StubLoader;
 const context2d = new Proxy({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),measureText:()=>({width:40})},{get:(o,k)=>k in o?o[k]:(()=>{})});
-const listeners={},els={},frames=[],errors=[];
+const listeners={},els={},frames=[],errors=[],store=new Map();let reloads=0;
 const makeEl=(id)=>({id,querySelector(){return makeEl('child')},querySelectorAll(){return []},focus(){},style:{},dataset:{},children:[],classList:{add(){},remove(){},toggle(){},contains(){return false}},getContext:()=>context2d,appendChild(el){this.children.push(el)},addEventListener(e,f){this['on'+e]=f},setPointerCapture(){},value:'',textContent:'',innerHTML:'',width:180,height:180});
-const s={THREE,document:{body:makeEl('body'),getElementById(id){return els[id]??=makeEl(id)},querySelectorAll(){return []},createElement:makeEl},innerWidth:1000,innerHeight:700,devicePixelRatio:1,performance:{now:()=>0},requestAnimationFrame:f=>frames.push(f),addEventListener:(e,f)=>listeners[e]=f,fetch:async url=>({ok:true,json:async()=>JSON.parse(fs.readFileSync(dir+'/geo/abay-dostyk.json','utf8'))}),console:{...console,error:e=>errors.push(String(e))},setTimeout:()=>0,clearTimeout,Math,URLSearchParams,location:{search:'?preview=1',href:'http://local.test/?preview=1'},localStorage:{getItem(){return null},setItem(){}},navigator:{},setInterval:()=>1,clearInterval:()=>{},atob,ArrayBuffer,Uint8Array};
+const s={THREE,document:{body:makeEl('body'),getElementById(id){return els[id]??=makeEl(id)},querySelectorAll(){return []},createElement:makeEl},innerWidth:1000,innerHeight:700,devicePixelRatio:1,performance:{now:()=>0},requestAnimationFrame:f=>frames.push(f),addEventListener:(e,f)=>listeners[e]=f,fetch:async url=>({ok:true,json:async()=>JSON.parse(fs.readFileSync(dir+'/geo/abay-dostyk.json','utf8'))}),console:{...console,error:e=>errors.push(String(e))},setTimeout:()=>0,clearTimeout,Math,URLSearchParams,location:{search:'?preview=1',href:'http://local.test/?preview=1',reload(){reloads++}},localStorage:{getItem(k){return store.get(k)??null},setItem(k,v){store.set(k,v)}},navigator:{},setInterval:()=>1,clearInterval:()=>{},atob,ArrayBuffer,Uint8Array};
 s.window=s;vm.createContext(s);
 vm.runInContext(fs.readFileSync(dir+'/urban-visuals.js','utf8'),s);
 vm.runInContext(fs.readFileSync(dir+'/city-detail.js','utf8'),s);
-for(const f of ['geo/terrain-data.js','geo-terrain.js','landmarks.js','vehicles.js','street-life.js','geo/expanded-data.js','classic-world.js','geo-online-config.js','geo-online.js','telegram-runtime.js','mvp-analytics.js'])vm.runInContext(fs.readFileSync(dir+'/'+f,'utf8'),s);
+for(const f of ['geo/terrain-data.js','geo-terrain.js','landmarks.js','vehicles.js','street-life.js','geo/expanded-data.js','classic-world.js','geo-online-config.js','geo-online.js','telegram-runtime.js','mvp-analytics.js','local-profiles.js'])vm.runInContext(fs.readFileSync(dir+'/'+f,'utf8'),s);
 (async()=>{
  const html=fs.readFileSync(dir+'/index.html','utf8');const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m=>m[1]).sort((a,b)=>b.length-a.length);
  // Verify the actual production URL refuses ordinary browser play, even with ?preview=1.
@@ -21,7 +21,8 @@ for(const f of ['geo/terrain-data.js','geo-terrain.js','landmarks.js','vehicles.
  // Use a mock Telegram client; only enable QA inspection in the VM, never in shipped source.
  const tgEvents={};
  s.Telegram={WebApp:{initData:'auth_date=123&hash=mock_test_only',initDataUnsafe:{user:{id:123,username:'VisualTest'}},viewportStableHeight:700,onEvent:(e,callback)=>tgEvents[e]=callback,ready(){},expand(){},disableVerticalSwipes(){},requestFullscreen(){}}};
- vm.runInContext(scripts[0].replace('if(previewMode) window.visualQA=','window.visualQA='),s);
+ const qaScript=scripts[0].replace('if(previewMode) window.visualQA=','window.visualQA=').replace('renderer,scene,camera,player,state,cityFill','renderer,scene,camera,player,get state(){return state},cityFill');
+ vm.runInContext(qaScript,s);
  s.onload();
  if(!s.visualQA)throw Error('main init failed '+errors);
  await els.playStartBtn.onclick();
@@ -51,6 +52,20 @@ for(const f of ['geo/terrain-data.js','geo-terrain.js','landmarks.js','vehicles.
  if(ord){const before=q.state.deliveries;q.acceptOrder(ord);q.player.x=ord.p.x;q.player.z=ord.p.z;q.handleAction();assert(q.activeOrder.stage==='deliver','pickup');q.player.x=ord.d.x;q.player.z=ord.d.z;q.handleAction();assert(q.state.deliveries===before+1,'delivery payout');}
  else throw Error('no street order');
  for(const tab of ['orders','garage','business','story','quests','bank','atms','chat','top','life','profile'])q.openPhone(tab);
+ // Exercise actual menu handlers across simulated fresh documents.
+ const firstName=q.state.nick,firstWallet=q.state.wallet,firstDeliveries=q.state.deliveries,firstXp=q.state.xp;
+ q.state.bank=2000;q.state.ownedVehicles.push('sport_moto');
+ els.logoutCourierBtn.onclick();assert(reloads===1,'logout must reset runtime');
+ function freshDocument(){for(const k of Object.keys(els))delete els[k];frames.length=0;vm.runInContext(qaScript,s);s.onload();return s.visualQA;}
+ const empty=freshDocument();assert(!empty.state.loggedIn&&empty.state.wallet===5000&&empty.state.deliveries===0,'sign-out should not expose prior state');
+ els.tabNewCourier.onclick();els.regNick.value='SecondCourier';await els.playStartBtn.onclick();
+ assert(empty.state.nick==='SecondCourier'&&empty.state.wallet===5000&&empty.state.bank===0&&empty.state.xp===0&&empty.state.deliveries===0&&!empty.state.ownedVehicles.includes('sport_moto'),'new profile inherited previous data');
+ // This new save is independent, even after a second switch and reload.
+ empty.state.wallet=7777;els.logoutCourierBtn.onclick();assert(reloads===2,'second logout');
+ const selector=freshDocument();els.tabLoginCourier.onclick();els.regNick.value=firstName;await els.playStartBtn.onclick();assert(reloads===3,'existing profile must reload');
+ const original=freshDocument();
+ assert(original.state.nick===firstName&&original.state.wallet===firstWallet&&original.state.deliveries===firstDeliveries&&original.state.xp===firstXp&&original.state.bank===2000&&original.state.ownedVehicles.includes('sport_moto'),'first save failed to restore');
+ assert(original.mode==='play','selected profile did not resume');
  assert(!errors.length,'browser JS errors');
- console.log(JSON.stringify({buildings:q.world.data.buildings.length,roads:q.world.segs.length,traffic:q.aiCars.length,pedestrians:q.peds.length,nearSpawn:near,roadsideFixtures:props.length,trafficSignals:q.world.streets.signals.length,verified:['Telegram Play link','public launch guard','Telegram profile','background suspension','gas','brake','mount','dismount','order pickup','delivery payout','11 phone tabs','reachable targets','roadside fixtures','pedestrian paths'],mainSceneChildren:q.scene.children.length,errors}));
+ console.log(JSON.stringify({buildings:q.world.data.buildings.length,roads:q.world.segs.length,traffic:q.aiCars.length,pedestrians:q.peds.length,nearSpawn:near,roadsideFixtures:props.length,trafficSignals:q.world.streets.signals.length,verified:['Telegram Play link','public launch guard','Telegram profile','separate profile wallets/XP/bank/vehicles, restored old save after switching','background suspension','gas','brake','mount','dismount','order pickup','delivery payout','11 phone tabs','reachable targets','roadside fixtures','pedestrian paths'],mainSceneChildren:q.scene.children.length,errors}));
 })().catch(e=>{console.error(e);process.exitCode=1});
