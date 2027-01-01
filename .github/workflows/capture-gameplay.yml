@@ -1,0 +1,40 @@
+name: Capture gameplay trailer
+on:
+  push:
+    branches: ['capture/gameplay-trailer']
+    paths: ['.github/workflows/capture-gameplay.yml', '.capture/record.cjs']
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare local recording browser
+        run: |
+          npm install --no-save playwright
+          npx playwright install chromium
+      - name: Record actual game controls
+        run: node .capture/record.cjs
+        env:
+          CI: 'true'
+      - name: Encode recorded gameplay
+        if: always()
+        run: |
+          mkdir -p capture-result
+          if test -f gameplay-frames/frame-00000.jpg; then
+            ffmpeg -hide_banner -loglevel warning -y -framerate 12 -i gameplay-frames/frame-%05d.jpg -c:v libx264 -preset fast -crf 17 -vf format=yuv420p -movflags +faststart capture-result/gameplay.mp4
+            cp gameplay-frames/scenes.json capture-result/ || true
+            cp gameplay-frames/frame-00000.jpg capture-result/first.jpg
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gameplay-capture
+          path: capture-result/
+          retention-days: 1
+          if-no-files-found: warn
