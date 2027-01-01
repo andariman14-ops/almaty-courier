@@ -19,6 +19,7 @@
 <script src="classic-world.js?v=9.19"></script>
 <script src="geo-online-config.js"></script>
 <script src="geo-online.js"></script>
+<script src="mvp-analytics.js?v=9.22"></script>
 <style>
   :root {
     --bg: #0c1017;
@@ -553,7 +554,7 @@
   <!-- MAIN SCREEN OVERLAY -->
   <div class="overlay" id="mainMenuOverlay">
     <div class="card">
-      <div class="brand-tag">ALMATY COURIER • REALISM 3D • v9.21 • TELEGRAM</div>
+      <div class="brand-tag">ALMATY COURIER • REALISM 3D • v9.22 • TELEGRAM</div>
       <h1>ALMATY COURIER</h1>
       <p class="sub">Игровая модель Алматы: 14 видов транспорта от велосипеда до авто, тюнинг, 30 уровней, сюжет, жильё, 4 сезона, достижения и собственная логистическая компания!</p>
 
@@ -584,6 +585,7 @@
         <button class="sec-btn" id="logoutCourierBtn" style="width:auto;padding:6px 12px;font-size:11.5px">Выйти</button>
       </div>
       <button class="primary-btn" id="playStartBtn">▶ Создать профиль и играть</button>
+      <button type="button" id="mvpAnalyticsBtn" style="font:inherit;font-size:10px;color:#94a3b8;background:transparent;border:0;padding:4px;width:100%;cursor:pointer">Статистика теста без имени и Telegram ID: вкл.</button>
       <div class="menu-grid">
         <button class="sec-btn" id="menuOrdersBtn">📱 Заказы</button>
         <button class="sec-btn" id="menuGarageBtn">🚲 Гараж</button>
@@ -740,6 +742,10 @@
   const telegram=CourierTelegram.create();
   if(!telegram.isTelegram){telegram.showRequired(document.getElementById('app'));return;}
 
+  const analytics=CourierMVP.create({config:ALMT_ONLINE_CONFIG,tg:telegram.tg});
+  analytics.track('open');
+  window.addEventListener('error',()=>analytics.track('runtime_error'));
+  window.addEventListener('unhandledrejection',()=>analytics.track('runtime_error'));
   const online=AlmatyOnline.create(ALMT_ONLINE_CONFIG);
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const response=(rows,ok=true)=>({ok,json:async()=>rows});
@@ -1106,10 +1112,12 @@
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', logarithmicDepthBuffer:true }); }
   catch(e) {
+    analytics.track('webgl_error');
     const card=document.createElement('div');card.style.cssText='position:fixed;inset:0;background:#13191e;color:#eee;z-index:9999;display:grid;place-content:center;padding:24px;text-align:center';
     card.textContent='ALMATY COURIER: устройству или браузеру недоступен WebGL. Откройте игру в Chrome с аппаратным ускорением.';
     document.body.appendChild(card);return;
   }
+  canvas.addEventListener('webglcontextlost',()=>analytics.track('context_lost'));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputEncoding = THREE.sRGBEncoding;
@@ -2629,6 +2637,7 @@
       return;
     }
     sfxDing(); haptic('medium');
+    analytics.track('order_start');
     activeOrder = Object.assign({}, ord, { stage: 'pickup', timeLeft: ord.timeLimit, lateSeconds: 0, foodTemp: 100, foodIntact: 100 });
     beacon.position.set(ord.p.x,H(ord.p.x,ord.p.z),ord.p.z);
     bBeam.material.color.setHex(0xf97316); bRing.material.color.setHex(0xf97316);
@@ -2690,6 +2699,7 @@
     ensureAudio();
     if (activeOrder.stage === 'pickup') {
       activeOrder.stage = 'deliver';
+      analytics.track('pickup');
       sfxDing(); haptic('medium');
       beacon.position.set(activeOrder.d.x,H(activeOrder.d.x,activeOrder.d.z),activeOrder.d.z);
       bBeam.material.color.setHex(0x22c55e); bRing.material.color.setHex(0x22c55e);
@@ -2765,6 +2775,7 @@
     state.wallet += total;
     state.xp += activeOrder.xpGain;
     state.deliveries += 1;
+    analytics.track('order_complete');
     state.dailyCount = (state.dailyCount || 0) + 1;
     if (state.timeOfDay === 'night') state.nightDone = true;
     if (state.rain) state.rainDone = true;
@@ -4018,7 +4029,7 @@
       document.getElementById('tabNewCourier').style.color = authTab === 'register' ? '#a3e635' : '#f8fafc';
       document.getElementById('tabLoginCourier').style.borderColor = authTab === 'login' ? '#a3e635' : '';
       document.getElementById('tabLoginCourier').style.color = authTab === 'login' ? '#a3e635' : '#f8fafc';
-      playBtn.textContent = authTab === 'register' ? '▶ Создать профиль и играть' : '▶ Войти в свой профиль';
+      playBtn.textContent = authTab === 'register' ? '▶ Играть' : '▶ Войти в свой профиль';
     }
   }
   document.getElementById('tabNewCourier').addEventListener('click', () => { authTab = 'register'; refreshAuthUI(); });
@@ -4092,13 +4103,14 @@
     telegram.enter();
     if(previewMode){state.nick='VisualTest';state.loggedIn=true;document.getElementById('mainMenuOverlay').classList.add('hidden');mode='play';updateHudStats();return;}
     if(!state.loggedIn){
-      const nick=(document.getElementById('regNick').value||'').trim().replace(/^@+/,'').replace(/[<>&"']/g,'').slice(0,18);
-      if(nick.length<2){showToast('Введи ник минимум из 2 символов');return;}
-      state.nick=nick;state.pin='';state.district=document.getElementById('regDistrict').value||state.district;state.loggedIn=true;
+      const nick=(document.getElementById('regNick').value||'Курьер').trim().replace(/^@+/,'').replace(/[<>&"']/g,'').slice(0,18);
+      state.nick=nick.length>=2?nick:'Курьер';state.pin='';state.district=document.getElementById('regDistrict').value||state.district;state.loggedIn=true;
       persist();updateHudStats();refreshAuthUI();
     }
     document.getElementById('mainMenuOverlay').classList.add('hidden');
     mode = 'play';
+    analytics.track('play');
+    if(state.deliveries===0)showToast('📱 Открой смартфон → Заказы. Выбери первую доставку!');
   });
   document.getElementById('menuOrdersBtn').addEventListener('click', () => openPhone('orders'));
   document.getElementById('menuGarageBtn').addEventListener('click', () => openPhone('garage'));
@@ -4138,12 +4150,16 @@
   window.addEventListener('resize',()=>{telegram.sync();resize();});
   telegram.init({onResize:resize,onInactive:()=>{releaseInputs();persist();try{audioCtx?.suspend();}catch(_){}},onActive:()=>{releaseInputs();lastT=performance.now();}});
 
+  let firstRender=false;
   function loop(now) {
-    const dt = Math.min(0.05, (now - lastT) / 1000);
+    const elapsed = Math.max(0,(now - lastT) / 1000);
+    const dt = Math.min(0.05, elapsed);
     lastT = now;
     if(!document.hidden&&telegram.active){
       update(dt);
       followVisuals(); renderer.render(scene, camera);
+      if(!firstRender){firstRender=true;analytics.track('loaded');}
+      analytics.tick(elapsed,mode==='play');
     }
     requestAnimationFrame(loop);
   }
@@ -4162,6 +4178,9 @@
     if (state.nick) document.getElementById('regNick').value = state.nick;
     if (state.district) document.getElementById('regDistrict').value = state.district;
     refreshAuthUI();
+    const statsButton=document.getElementById('mvpAnalyticsBtn');
+    const statsLabel=()=>statsButton.textContent='Статистика теста без имени и Telegram ID: '+(analytics.enabled?'вкл.':'выкл.');
+    statsLabel();statsButton.addEventListener('click',()=>{analytics.toggle();statsLabel();});
     updateHudStats();
     resize();
     telegram.ready();
